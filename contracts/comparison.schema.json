@@ -1,0 +1,364 @@
+{
+  "$defs": {
+    "Design": {
+      "additionalProperties": false,
+      "properties": {
+        "image_reference": {
+          "title": "Image Reference",
+          "type": "string"
+        },
+        "vertex_activations": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 20484,
+          "minItems": 20484,
+          "title": "Vertex Activations",
+          "type": "array"
+        },
+        "display_activations": {
+          "items": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "maxItems": 20484,
+          "minItems": 20484,
+          "title": "Display Activations",
+          "type": "array"
+        },
+        "regions": {
+          "items": {
+            "$ref": "#/$defs/Region"
+          },
+          "title": "Regions",
+          "type": "array"
+        },
+        "composite_signals": {
+          "$ref": "#/$defs/Signals"
+        }
+      },
+      "required": [
+        "image_reference",
+        "vertex_activations",
+        "display_activations",
+        "regions",
+        "composite_signals"
+      ],
+      "title": "Design",
+      "type": "object"
+    },
+    "Difference": {
+      "additionalProperties": false,
+      "properties": {
+        "signed_vertex_deltas": {
+          "items": {
+            "maximum": 1,
+            "minimum": -1,
+            "type": "number"
+          },
+          "maxItems": 20484,
+          "minItems": 20484,
+          "title": "Signed Vertex Deltas",
+          "type": "array"
+        },
+        "signed_region_deltas": {
+          "additionalProperties": {
+            "maximum": 1,
+            "minimum": -1,
+            "type": "number"
+          },
+          "title": "Signed Region Deltas",
+          "type": "object"
+        },
+        "composite_deltas": {
+          "$ref": "#/$defs/SignalDeltas"
+        }
+      },
+      "required": [
+        "signed_vertex_deltas",
+        "signed_region_deltas",
+        "composite_deltas"
+      ],
+      "title": "Difference",
+      "type": "object"
+    },
+    "Interpretation": {
+      "additionalProperties": false,
+      "properties": {
+        "preferred_design": {
+          "enum": [
+            "A",
+            "B",
+            "INCONCLUSIVE"
+          ],
+          "title": "Preferred Design",
+          "type": "string"
+        },
+        "confidence_qualifier": {
+          "title": "Confidence Qualifier",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "recommendations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Recommendations",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "preferred_design",
+        "confidence_qualifier",
+        "summary",
+        "recommendations",
+        "limitations"
+      ],
+      "title": "Interpretation",
+      "type": "object"
+    },
+    "ModelInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "mesh": {
+          "const": "fsaverage5",
+          "default": "fsaverage5",
+          "title": "Mesh",
+          "type": "string"
+        },
+        "order": {
+          "const": "LH_RH",
+          "default": "LH_RH",
+          "title": "Order",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "ModelInfo",
+      "type": "object"
+    },
+    "Normalization": {
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "const": "joint_minmax",
+          "default": "joint_minmax",
+          "title": "Method",
+          "type": "string"
+        },
+        "parameters": {
+          "$ref": "#/$defs/Parameters"
+        },
+        "polarity": {
+          "const": "A-B",
+          "default": "A-B",
+          "title": "Polarity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "parameters"
+      ],
+      "title": "Normalization",
+      "type": "object"
+    },
+    "Parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "title": "Min",
+          "type": "number"
+        },
+        "max": {
+          "title": "Max",
+          "type": "number"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "title": "Parameters",
+      "type": "object"
+    },
+    "Region": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[LR]:.+",
+          "title": "Id",
+          "type": "string"
+        },
+        "hemisphere": {
+          "enum": [
+            "L",
+            "R"
+          ],
+          "title": "Hemisphere",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "mean": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Mean",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "hemisphere",
+        "label",
+        "mean"
+      ],
+      "title": "Region",
+      "type": "object"
+    },
+    "SignalDeltas": {
+      "additionalProperties": false,
+      "properties": {
+        "focus": {
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Focus",
+          "type": "number"
+        },
+        "reward": {
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Reward",
+          "type": "number"
+        },
+        "emotional_pull": {
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Emotional Pull",
+          "type": "number"
+        },
+        "processing_demand": {
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Processing Demand",
+          "type": "number"
+        }
+      },
+      "required": [
+        "focus",
+        "reward",
+        "emotional_pull",
+        "processing_demand"
+      ],
+      "title": "SignalDeltas",
+      "type": "object"
+    },
+    "Signals": {
+      "additionalProperties": false,
+      "properties": {
+        "focus": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Focus",
+          "type": "number"
+        },
+        "reward": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Reward",
+          "type": "number"
+        },
+        "emotional_pull": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Emotional Pull",
+          "type": "number"
+        },
+        "processing_demand": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Processing Demand",
+          "type": "number"
+        }
+      },
+      "required": [
+        "focus",
+        "reward",
+        "emotional_pull",
+        "processing_demand"
+      ],
+      "title": "Signals",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "comparison_id": {
+      "title": "Comparison Id",
+      "type": "string"
+    },
+    "provenance": {
+      "enum": [
+        "synthetic_demo",
+        "precomputed_model",
+        "live_model"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    },
+    "model_info": {
+      "$ref": "#/$defs/ModelInfo"
+    },
+    "design_a": {
+      "$ref": "#/$defs/Design"
+    },
+    "design_b": {
+      "$ref": "#/$defs/Design"
+    },
+    "difference": {
+      "$ref": "#/$defs/Difference"
+    },
+    "normalization": {
+      "$ref": "#/$defs/Normalization"
+    },
+    "interpretation": {
+      "$ref": "#/$defs/Interpretation"
+    }
+  },
+  "required": [
+    "comparison_id",
+    "provenance",
+    "model_info",
+    "design_a",
+    "design_b",
+    "difference",
+    "normalization",
+    "interpretation"
+  ],
+  "title": "CompareResponse",
+  "type": "object"
+}
