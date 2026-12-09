@@ -1,0 +1,4 @@
+# Optional Google GenAI SDK for /explain and /chat interpretation.
+# Core backend and offline interpretation run without these packages.
+# Pinned compatibly with backend/requirements.txt (pydantic==2.13.4, httpx==0.28.1).
+google-genai==1.75.0
