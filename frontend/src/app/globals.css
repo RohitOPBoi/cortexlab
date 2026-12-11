@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --bg-canvas: #0a0b0d;
+  --bg-surface: #111318;
+  --bg-elevated: #171a21;
+  --border-subtle: rgba(242, 239, 233, 0.09);
+  --border-strong: rgba(242, 239, 233, 0.19);
+  --text-primary: #f2efe9;
+  --text-secondary: #a8a49c;
+  --text-muted: #706d66;
+  --accent-a: #4fd1c5;
+  --accent-b: #f6876c;
+  --accent-brass: #e2c275;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  color-scheme: dark;
+}
+
+/* Crisp accessible focus ring */
+:focus-visible {
+  outline: 2px solid var(--accent-brass);
+  outline-offset: 2px;
+}
+
+/* Respect both OS reduced-motion and manual studio toggle */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Subtle editorial scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0d0f13;
+}
+::-webkit-scrollbar-thumb {
+  background: #272b35;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #393f4d;
+}
+
+
+button {
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+@keyframes studio-dialog-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.studio-dialog[open] {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  place-items: center;
+  padding: 1rem;
+  color: inherit;
+  background: transparent;
+}
+
+.studio-dialog::backdrop {
+  background: rgb(0 0 0 / 80%);
+}
+
+.studio-dialog > div:first-child {
+  animation: studio-dialog-enter 180ms ease-out both;
+}
