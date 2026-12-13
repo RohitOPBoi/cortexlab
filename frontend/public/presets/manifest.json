@@ -1,0 +1,84 @@
+{
+  "schema_version": "1.0",
+  "generated_by": "cortex-studio",
+  "polarity": "A-B",
+  "normalization": "joint_minmax",
+  "presets": [
+    {
+      "id": "landing",
+      "order": 1,
+      "title": "Landing Hero Hierarchy",
+      "category": "Editorial Web",
+      "subtitle": "Single focal point vs. multi-banner promo overload",
+      "description": "Compares a calm hardware-synth hero composition with one primary action against a cluttered multi-banner layout with competing discount pills and crowded cards.",
+      "design_a_label": "Design A — Focused Editorial Hero",
+      "design_b_label": "Design B — Multi-Banner Promo Stack",
+      "design_a_notes": "Generous negative space, clear typographic hierarchy, single primary CTA, right-anchored instrument plate.",
+      "design_b_notes": "Dual announcement bars, competing discount chips, dense 4-column feature strip pushed above the fold.",
+      "hypothesis_focus": "Evaluates whether uncluttered figure-ground separation reduces prefrontal processing demand while sustaining visual focus.",
+      "dimensions": { "width": 1200, "height": 800 },
+      "assets": {
+        "comparison": "/presets/landing/comparison.json",
+        "design_a": "/presets/landing/a.png",
+        "design_b": "/presets/landing/b.png"
+      }
+    },
+    {
+      "id": "portrait",
+      "order": 2,
+      "title": "Editorial Portrait Framing",
+      "category": "Art Direction",
+      "subtitle": "Asymmetric rim-lit spread vs. occluded busy cover",
+      "description": "Tests how unobstructed negative space around a stylized chiaroscuro portrait affects visual attention and affective pull compared with high-clutter text overlap.",
+      "design_a_label": "Design A — Rim-Lit Asymmetric Spread",
+      "design_b_label": "Design B — Busy Halftone Cover Overlap",
+      "design_a_notes": "Warm studio rim lighting, unobstructed gaze axis, left-column monograph typography.",
+      "design_b_notes": "Tight crop against dense diagonal halftone grid with display stickers crossing the facial plane.",
+      "hypothesis_focus": "Examines occipito-temporal face/form pathway sensitivity when typography respects vs. occludes the portrait focal zone.",
+      "dimensions": { "width": 1200, "height": 800 },
+      "assets": {
+        "comparison": "/presets/portrait/comparison.json",
+        "design_a": "/presets/portrait/a.png",
+        "design_b": "/presets/portrait/b.png"
+      }
+    },
+    {
+      "id": "infographic",
+      "order": 3,
+      "title": "Quantitative Data Briefing",
+      "category": "Information Design",
+      "subtitle": "Direct-labeled slope briefing vs. fragmented 4-chart mosaic",
+      "description": "Contrasts a warm editorial energy-mix report using direct inline labels against a dense multi-panel dashboard with rotated axes and boxed legends.",
+      "design_a_label": "Design A — Direct-Labeled Briefing",
+      "design_b_label": "Design B — Fragmented Multi-Chart Grid",
+      "design_a_notes": "Minimal gridlines, direct value labels on bars, clear 2022–2026 trajectory and single synthesis note.",
+      "design_b_notes": "Four competing panels, rainbow palette, pie slice crowding, 45-degree tick labels, and alert badges.",
+      "hypothesis_focus": "Probes intraparietal and dorsolateral demand differences between direct-labeled synthesis and split-attention chart layouts.",
+      "dimensions": { "width": 1200, "height": 800 },
+      "assets": {
+        "comparison": "/presets/infographic/comparison.json",
+        "design_a": "/presets/infographic/a.png",
+        "design_b": "/presets/infographic/b.png"
+      }
+    },
+    {
+      "id": "interface",
+      "order": 4,
+      "title": "Studio Control Surface",
+      "category": "Product UI",
+      "subtitle": "Grouped channel strips vs. alert-saturated workspace",
+      "description": "Compares a disciplined dark audio-DSP mixer surface with proportional spacing against an alert-heavy variant with competing banners and an intrusive mid-canvas popover.",
+      "design_a_label": "Design A — Calm Grouped Mixer",
+      "design_b_label": "Design B — Alert-Saturated Control Surface",
+      "design_a_notes": "Three grouped channel strips, unambiguous primary Commit Mix action, quiet status telemetry.",
+      "design_b_notes": "Three top warning strips, redundant micro-badges, competing primary buttons, and an occluding modal.",
+      "hypothesis_focus": "Assesses frontoparietal control load and attentional capture when status alerts compete with primary workspace controls.",
+      "dimensions": { "width": 1200, "height": 800 },
+      "assets": {
+        "comparison": "/presets/interface/comparison.json",
+        "design_a": "/presets/interface/a.png",
+        "design_b": "/presets/interface/b.png"
+      }
+    }
+  ]
+}
