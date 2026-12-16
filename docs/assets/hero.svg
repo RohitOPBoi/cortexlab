@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="CortexLab — Cortical Design Comparison Studio">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090d14"/>
+      <stop offset="52%" stop-color="#0d1421"/>
+      <stop offset="100%" stop-color="#091318"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#d87a6a"/>
+      <stop offset="48%" stop-color="#2e3f55"/>
+      <stop offset="100%" stop-color="#4bc2b8"/>
+    </linearGradient>
+    <radialGradient id="glowCoral" cx="18%" cy="48%" r="42%">
+      <stop offset="0%" stop-color="#d87a6a" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#d87a6a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowTeal" cx="84%" cy="52%" r="42%">
+      <stop offset="0%" stop-color="#4bc2b8" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#4bc2b8" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1d293a" stroke-width="0.6" stroke-opacity="0.5"/>
+    </pattern>
+    <clipPath id="cardClip">
+      <rect x="0" y="0" width="1200" height="320" rx="18"/>
+    </clipPath>
+    <style>
+      .serif { font-family: "Newsreader", Georgia, "Times New Roman", serif; }
+      .sans  { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      .mono  { font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .wave-a {
+        stroke-dasharray: 12 10;
+        animation: flow 9s linear infinite;
+      }
+      .wave-b {
+        stroke-dasharray: 6 14;
+        animation: flow-rev 13s linear infinite;
+      }
+      .pulse {
+        animation: breathe 4s ease-in-out infinite;
+      }
+      .dot-a { animation: floatA 5.5s ease-in-out infinite; }
+      .dot-b { animation: floatB 6.5s ease-in-out infinite; }
+      .scan {
+        animation: scanX 6s ease-in-out infinite;
+      }
+      @keyframes flow {
+        from { stroke-dashoffset: 0; }
+        to   { stroke-dashoffset: -176; }
+      }
+      @keyframes flow-rev {
+        from { stroke-dashoffset: 0; }
+        to   { stroke-dashoffset: 160; }
+      }
+      @keyframes breathe {
+        0%, 100% { opacity: 0.55; }
+        50%      { opacity: 1; }
+      }
+      @keyframes floatA {
+        0%, 100% { transform: translateY(0px); }
+        50%      { transform: translateY(-6px); }
+      }
+      @keyframes floatB {
+        0%, 100% { transform: translateY(0px); }
+        50%      { transform: translateY(5px); }
+      }
+      @keyframes scanX {
+        0%, 100% { transform: translateX(0px); opacity: 0.3; }
+        50%      { transform: translateX(210px); opacity: 0.95; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .wave-a, .wave-b, .pulse, .dot-a, .dot-b, .scan { animation: none !important; }
+      }
+    </style>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <rect width="1200" height="320" fill="url(#bg)"/>
+    <rect width="1200" height="320" fill="url(#grid)"/>
+    <rect width="1200" height="320" fill="url(#glowCoral)" class="pulse"/>
+    <rect width="1200" height="320" fill="url(#glowTeal)" class="pulse"/>
+
+    <!-- Cortical signal waveforms on right -->
+    <g transform="translate(690, 26)" fill="none" stroke-linecap="round">
+      <path d="M0 135 C70 50, 125 215, 200 130 C270 52, 330 205, 410 118 C450 75, 475 110, 510 132"
+            stroke="#4bc2b8" stroke-opacity="0.35" stroke-width="2"/>
+      <path d="M0 135 C70 50, 125 215, 200 130 C270 52, 330 205, 410 118 C450 75, 475 110, 510 132"
+            stroke="#4bc2b8" stroke-opacity="0.85" stroke-width="2" class="wave-a"/>
+
+      <path d="M0 165 C65 225, 145 78, 225 162 C300 238, 360 92, 435 164 C470 198, 490 172, 510 156"
+            stroke="#d87a6a" stroke-opacity="0.3" stroke-width="1.8"/>
+      <path d="M0 165 C65 225, 145 78, 225 162 C300 238, 360 92, 435 164 C470 198, 490 172, 510 156"
+            stroke="#d87a6a" stroke-opacity="0.85" stroke-width="1.8" class="wave-b"/>
+
+      <!-- Hemisphere node ring -->
+      <g opacity="0.72">
+        <ellipse cx="265" cy="144" rx="148" ry="86" stroke="#2d3e54" stroke-width="1.2" stroke-dasharray="4 6"/>
+        <ellipse cx="265" cy="144" rx="96" ry="54" stroke="#364a64" stroke-width="1" opacity="0.65"/>
+        <line x1="265" y1="42" x2="265" y2="246" stroke="#2d3e54" stroke-width="1" stroke-dasharray="3 5"/>
+      </g>
+
+      <!-- Floating nodes -->
+      <g class="dot-a">
+        <circle cx="200" cy="130" r="5" fill="#4bc2b8"/>
+        <circle cx="200" cy="130" r="11" stroke="#4bc2b8" stroke-opacity="0.4" stroke-width="1.2"/>
+      </g>
+      <g class="dot-b">
+        <circle cx="330" cy="186" r="4.5" fill="#d87a6a"/>
+        <circle cx="330" cy="186" r="10" stroke="#d87a6a" stroke-opacity="0.4" stroke-width="1.2"/>
+      </g>
+      <g class="dot-a">
+        <circle cx="410" cy="118" r="4" fill="#e2b04a"/>
+      </g>
+    </g>
+
+    <!-- Top-left status pill -->
+    <g transform="translate(64, 52)">
+      <rect width="268" height="28" rx="14" fill="#1b1c17" stroke="#6f5a2a" stroke-width="1"/>
+      <circle cx="16" cy="14" r="3.5" fill="#e2b04a" class="pulse"/>
+      <text x="29" y="18" fill="#e2b04a" font-size="10.5" letter-spacing="1.4" font-weight="600" class="mono">SYNTHETIC DEMO · LOCAL FIRST</text>
+    </g>
+
+    <!-- Main title -->
+    <text x="64" y="150" fill="#f3f6fb" font-size="68" font-weight="500" letter-spacing="-1.5" class="serif">CortexLab</text>
+
+    <!-- Subtitle -->
+    <text x="66" y="188" fill="#9fb0c6" font-size="18.5" font-weight="400" class="sans">
+      A/B visual design comparison on an interactive 3D
+      <tspan fill="#4bc2b8" font-weight="500">fsaverage5</tspan>
+      cortex.
+    </text>
+
+    <!-- Metadata bar -->
+    <g transform="translate(66, 224)">
+      <text x="0" y="0" fill="#6f839c" font-size="11.5" letter-spacing="0.9" class="mono">20,484 VERTICES  ·  148 L/R PARCELS  ·  NORMALIZED A − B  ·  THREE.JS + NEXT.JS + FASTAPI</text>
+    </g>
+
+    <!-- Animated diverging scale bar -->
+    <g transform="translate(66, 250)">
+      <rect width="410" height="4" rx="2" fill="#1c2738"/>
+      <rect width="410" height="4" rx="2" fill="url(#accent)"/>
+      <rect x="0" y="-2" width="200" height="8" rx="4" fill="#f3f6fb" fill-opacity="0.16" class="scan"/>
+      <text x="0" y="22" fill="#d87a6a" font-size="10" letter-spacing="0.6" class="mono">−1.0 (DESIGN B)</text>
+      <text x="195" y="22" fill="#6f839c" font-size="10" letter-spacing="0.6" text-anchor="middle" class="mono">0.0</text>
+      <text x="410" y="22" fill="#4bc2b8" font-size="10" letter-spacing="0.6" text-anchor="end" class="mono">+1.0 (DESIGN A)</text>
+    </g>
+
+    <!-- Outer frame border -->
+    <rect x="1" y="1" width="1198" height="318" rx="17" fill="none" stroke="#223047" stroke-width="1.5"/>
+  </g>
+</svg>
