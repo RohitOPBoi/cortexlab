@@ -1,0 +1,15 @@
+{
+  "name": "cortexlab-browser-qa",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare:combined": "node scripts/prepare-combined.mjs",
+    "test:offline": "npx playwright test --grep-invert \"@online\"",
+    "test:online": "npx playwright test --grep \"@online\"",
+    "test": "npx playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.0"
+  }
+}
