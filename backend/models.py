@@ -35,7 +35,13 @@ class Region(Model):
             raise ValueError("region ID must retain hemisphere and original atlas key")
         return self
 
+class ImageMetrics(Model):
+    brightness: Unit
+    contrast: Unit
+    edge_density: Unit
+
 class Design(Model):
+    image_metrics: ImageMetrics | None = None
     image_reference: str
     vertex_activations: list[Finite] = Field(min_length=N_VERTICES, max_length=N_VERTICES)
     display_activations: list[Unit] = Field(min_length=N_VERTICES, max_length=N_VERTICES)
@@ -68,7 +74,26 @@ class Interpretation(Model):
     recommendations: list[str]
     limitations: list[str]
 
+Points = Annotated[int, Field(ge=0, le=100)]
+
+class ThumbnailMetric(Model):
+    label: str
+    a: Points
+    b: Points
+
+class ThumbnailReview(Model):
+    pick: Literal["A", "B", "TIE"]
+    summary: str
+    model: str
+    video_title: str = ""
+    reasons: list[str]
+    suggestions: list[str]
+    score_a: Points
+    score_b: Points
+    metrics: list[ThumbnailMetric]
+
 class CompareResponse(Model):
+    thumbnail_review: ThumbnailReview | None = None
     schema_version: Literal["1.0"] = "1.0"
     comparison_id: str
     provenance: Literal["synthetic_demo", "precomputed_model", "live_model"]
@@ -78,6 +103,7 @@ class CompareResponse(Model):
     difference: Difference
     normalization: Normalization
     interpretation: Interpretation
+    visual_similarity: Unit | None = None
 
     @model_validator(mode="after")
     def check_paired_values(self):

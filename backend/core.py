@@ -2,6 +2,8 @@
 import hashlib
 import numpy as np
 from PIL import Image
+from .visual import image_metrics, visual_similarity
+from .images import decode_image
 from .models import CompareResponse, N_VERTICES
 
 from .science import ROOT, SIGNAL_KEYS, atlas, split_regions, normalize_pair, regional_means, composites
@@ -36,10 +38,33 @@ def build_comparison(a, b, image_a="upload:a", image_b="upload:b", *, provenance
             recommendations=["Use a controlled design study to evaluate any design hypothesis."],
             limitations=["No measured-human, subcortical or diagnostic claims.", "Composite names are illustrative cortical proxies, not validated psychological measures.", "Joint normalization is pair-specific; scores are not comparable across pairs."])))
 
-PRESET_COLORS = {"landing": ((235,165,70),(70,110,180)), "portrait": ((185,110,140),(115,165,130)), "infographic": ((65,185,190),(225,145,85)), "interface": ((85,100,215),(170,190,95))}
+PRESETS = ("landing", "portrait", "infographic", "interface")
+
+
+def compare_images(a, b, *, video_title="", **kwargs):
+    from .thumbnails import review
+    use_channel = "comparison_id" not in kwargs
+    if use_channel:
+        digest = hashlib.sha256(video_title.encode("utf8"))
+        for image in (a, b):
+            digest.update(str(image.size).encode())
+            digest.update(image.tobytes())
+        kwargs["comparison_id"] = digest.hexdigest()[:24]
+    result = build_comparison(synthetic_raw(a), synthetic_raw(b), **kwargs)
+    result.design_a.image_metrics = image_metrics(a)
+    result.design_b.image_metrics = image_metrics(b)
+    result.visual_similarity = visual_similarity(a, b)
+    result.thumbnail_review = review(a, b, video_title, use_channel=use_channel)
+    result.interpretation.limitations.append(
+        "The thumbnail scores guide testing and cannot establish viewer preference. "
+        "The cortical map is a synthetic illustration based on image features.")
+    return result
+
 
 def preset(name):
-    a,b = PRESET_COLORS[name]
-    result = build_comparison(synthetic_raw(Image.new("RGB", (32,32), a)), synthetic_raw(Image.new("RGB", (32,32), b)), f"/presets/{name}/a.png", f"/presets/{name}/b.png", comparison_id=f"synthetic-{name}-v1")
-    result.interpretation.limitations.append("Preset signals use fixed synthetic color swatches independently of the displayed artwork.")
-    return result
+    if name not in PRESETS:
+        raise KeyError(name)
+    folder = ROOT / "frontend/public/presets" / name
+    a, b = (decode_image((folder / filename).read_bytes()) for filename in ("a.png", "b.png"))
+    return compare_images(a, b, image_a=f"/presets/{name}/a.png",
+                          image_b=f"/presets/{name}/b.png", comparison_id=f"synthetic-{name}-v1")

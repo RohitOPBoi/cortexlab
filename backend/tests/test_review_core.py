@@ -118,7 +118,15 @@ def test_review_checked_in_presets_independent_math(name):
     assert_scientific_consistency(payload)
     assert payload["provenance"] == "synthetic_demo"
     assert "Synthetic" in payload["interpretation"]["summary"]
-    assert any("independently of the displayed artwork" in line for line in payload["interpretation"]["limitations"])
+    assert any("synthetic illustration" in line for line in payload["interpretation"]["limitations"])
+    from backend.core import synthetic_raw
+    for side in ("a", "b"):
+        design = payload[f"design_{side}"]
+        with Image.open(ROOT / "frontend/public" / design["image_reference"].lstrip("/")) as image:
+            np.testing.assert_allclose(design["vertex_activations"], synthetic_raw(image))
+            assert design["image_metrics"]["brightness"] == pytest.approx(
+                np.asarray(image.convert("L")).mean()/255, abs=0.002)
+    assert 0 < payload["visual_similarity"] < 1
 
 
 @pytest.mark.parametrize("name", ["landing", "portrait", "infographic", "interface"])
