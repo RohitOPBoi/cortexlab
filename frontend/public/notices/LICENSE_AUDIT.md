@@ -1,0 +1,11 @@
+# Local asset inventory
+
+The anatomical mesh and converted Destrieux labels came with this repository. Their provenance and attribution are recorded in [the main notice](THIRD_PARTY_NOTICES.md). The landing page poster is a rendering of that mesh. FreeSurfer's [published agreement](https://github.com/freesurfer/freesurfer/blob/dev/LICENSE.txt) is included in full. The original atlas distribution terms have not been independently established here. Confirm permission for your intended distribution before publishing the mesh or its derivatives.
+
+The local [SqueezeNet 1.1 model](https://github.com/onnx/models/tree/main/validated/vision/classification/squeezenet) is distributed unmodified. Its upstream [model card](https://huggingface.co/onnxmodelzoo/squeezenet1.1-7) identifies Apache 2.0. See [the included licence](ONNX-MODELS-LICENSE.txt). The model is used only to compare images.
+
+Thumbnail scoring uses the [CLIP ViT-B/32](https://github.com/openai/CLIP) image encoder and a quantized text encoder from the [Xenova ONNX conversion](https://huggingface.co/Xenova/clip-vit-base-patch32) with its tokenizer. See [CLIP licence](CLIP-LICENSE.txt). The 512 linear weights and bias for visual appeal come from [LAION's aesthetic predictor](https://github.com/LAION-AI/aesthetic-predictor), converted to a NumPy array. See [LAION licence](LAION-LICENSE.txt). Both projects use the MIT licence. These models provide general visual features and aesthetic estimates. Their use here has no YouTube endorsement.
+
+The optional [TRIBE v2 worker](https://github.com/facebookresearch/tribev2/tree/af58661791a351a448a489042a28f6c37e1c14b7) remains off. No TRIBE weights or extractors are bundled. Its upstream revision is pinned in backend/modal_worker.py. This inventory does not clear any optional models for commercial use.
+
+The website uses [GSAP and its React hook](https://gsap.com/standard-license/), [Three.js](three-LICENSE.txt), [Next.js](next-LICENSE.txt), [React](react-LICENSE.txt), [React DOM](react-dom-LICENSE.txt) and [Lucide](lucide-react-LICENSE.txt). Locally bundled fonts are [Newsreader](newsreader-LICENSE.txt), [Plus Jakarta Sans](plus-jakarta-sans-LICENSE.txt) and [JetBrains Mono](jetbrains-mono-LICENSE.txt). Keep dependency notices with their respective packages.
