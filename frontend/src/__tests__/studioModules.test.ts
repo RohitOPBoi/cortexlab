@@ -166,6 +166,16 @@ describe("Destrieux cortical region catalog", () => {
 });
 
 describe("validateComparison", () => {
+  it("rejects malformed image measurements and out-of-range similarity", () => {
+    const data = buildMockComparison();
+    data.design_a.image_metrics = { brightness: 1, contrast: 0, edge_density: Number.NaN };
+    expect(validateComparison(data).ok).toBe(false);
+    data.design_a.image_metrics = { brightness: 1, contrast: 0, edge_density: 0 };
+    data.visual_similarity = 1.01;
+    expect(validateComparison(data).ok).toBe(false);
+    data.visual_similarity = 0.25;
+    expect(validateComparison(data).ok).toBe(true);
+  });
   it("accepts a mathematically consistent schema 1.0 CompareResponse with full 148 regions", () => {
     const mock = buildMockComparison();
     const res = validateComparison(mock);
@@ -267,6 +277,20 @@ describe("validateComparison", () => {
 });
 
 describe("Offline-first grounded Q&A engine", () => {
+  it("uses actual image features and observes hemisphere filters across the whole atlas", () => {
+    const data = buildMockComparison({ visual_similarity: 0.825 });
+    data.design_a.image_metrics = { brightness: 1, contrast: 0, edge_density: 0 };
+    data.design_b.image_metrics = { brightness: 0.5, contrast: 0, edge_density: 0 };
+    const features = answerComparisonQuestion("Compare image measurements", data);
+    expect(features.answer).toContain("100.0% vs 50.0%");
+    expect(features.answer).toContain("82.5%");
+    for (const id in data.difference.signed_region_deltas) {
+      data.difference.signed_region_deltas[id] = id.startsWith("R:") ? 0.9 : 0.1;
+    }
+    const left = answerComparisonQuestion("Show left hemisphere regions", data);
+    expect(left.citations).toHaveLength(3);
+    expect(left.citations.every(id => id.startsWith("L:"))).toBe(true);
+  });
   it("answers verdict, signal, region, recommendation, and normalization questions with exact citations", () => {
     const mock = buildMockComparison();
     const verdict = answerComparisonQuestion("Why did Design A win?", mock);

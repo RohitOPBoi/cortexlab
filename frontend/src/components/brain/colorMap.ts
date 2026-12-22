@@ -40,7 +40,7 @@ const UNMAPPED_LINEAR: readonly [number, number, number] = [
   srgbByteToLinear(UNMAPPED_SRGB[2]),
 ];
 
-const HIGHLIGHT_LINEAR: readonly [number, number, number] = [
+export const HIGHLIGHT_LINEAR: readonly [number, number, number] = [
   srgbByteToLinear(HIGHLIGHT_SRGB[0]),
   srgbByteToLinear(HIGHLIGHT_SRGB[1]),
   srgbByteToLinear(HIGHLIGHT_SRGB[2]),
@@ -184,6 +184,67 @@ export interface ColorBufferOptions {
   vertexToRegion: (string | null)[];
   hoveredRegionId: string | null;
   selectedRegionId: string | null;
+}
+
+export function applyHighlightToVertex(
+  target: Float32Array,
+  base: Float32Array,
+  localIdx: number,
+  regionId: string | null,
+  hoveredRegionId: string | null,
+  selectedRegionId: string | null,
+): void {
+  const outIdx = localIdx * 3;
+  let lr = base[outIdx];
+  let lg = base[outIdx + 1];
+  let lb = base[outIdx + 2];
+
+  const hasSelection = selectedRegionId !== null;
+  const isSelected = hasSelection && regionId === selectedRegionId;
+  const isHovered = hoveredRegionId !== null && regionId === hoveredRegionId;
+
+  if (hasSelection && !isSelected) {
+    const dimFactor = isHovered ? 0.82 : 0.54;
+    lr *= dimFactor;
+    lg *= dimFactor;
+    lb *= dimFactor;
+  }
+
+  if (isSelected || isHovered) {
+    const boost = isSelected && isHovered ? 0.24 : isSelected ? 0.14 : 0.22;
+    lr = lr + (HIGHLIGHT_LINEAR[0] - lr) * boost;
+    lg = lg + (HIGHLIGHT_LINEAR[1] - lg) * boost;
+    lb = lb + (HIGHLIGHT_LINEAR[2] - lb) * boost;
+  }
+
+  target[outIdx] = lr;
+  target[outIdx + 1] = lg;
+  target[outIdx + 2] = lb;
+}
+
+export function applyHighlightBuffer(
+  target: Float32Array,
+  base: Float32Array,
+  vertexOffset: number,
+  vertexCount: number,
+  vertexToRegion: (string | null)[],
+  hoveredRegionId: string | null,
+  selectedRegionId: string | null,
+): void {
+  if (hoveredRegionId === null && selectedRegionId === null) {
+    target.set(base);
+    return;
+  }
+  for (let i = 0; i < vertexCount; i++) {
+    applyHighlightToVertex(
+      target,
+      base,
+      i,
+      vertexToRegion[vertexOffset + i] ?? null,
+      hoveredRegionId,
+      selectedRegionId,
+    );
+  }
 }
 
 export function fillHemisphereColorBuffer({

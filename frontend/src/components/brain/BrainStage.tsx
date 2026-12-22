@@ -2,11 +2,13 @@
 
 import React, {
   useCallback,
+  useImperativeHandle,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { Camera, Maximize, Minimize, RotateCcw } from "lucide-react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
@@ -23,6 +25,8 @@ import {
   resolvePresetForHemisphere,
 } from "./cameraPresets";
 import {
+  applyHighlightBuffer,
+  applyHighlightToVertex,
   buildDivergingCssGradient,
   buildSequentialCssGradient,
   fillHemisphereColorBuffer,
@@ -53,6 +57,11 @@ interface ThreeSceneHandle {
   rhMesh: THREE.Mesh;
   lhColorAttr: THREE.BufferAttribute;
   rhColorAttr: THREE.BufferAttribute;
+  lhBaseColors: Float32Array;
+  rhBaseColors: Float32Array;
+  baseDirty: boolean;
+  lastHoveredRegionId: string | null;
+  lastSelectedRegionId: string | null;
   scheduleRender: () => void;
   tweenTo: (
     pos: readonly [number, number, number],
@@ -61,15 +70,15 @@ interface ThreeSceneHandle {
   nudgeOrbit: (dAzimuth: number, dPolar: number) => void;
 }
 
+const BASE_DAMPING_FACTOR = 0.08;
+const MAX_DIRTY_RANGES = 4;
+
 const SEQUENTIAL_GRADIENT = buildSequentialCssGradient();
 const DIVERGING_GRADIENT = buildDivergingCssGradient();
 
-function getProvenanceLabel(
-  provenance: BrainStageProps["comparison"]["provenance"],
-): string {
-  if (provenance === "synthetic_demo") return "Synthetic Demo";
-  if (provenance === "precomputed_model") return "Precomputed Model";
-  return "Live Model";
+// Limit large high-DPI framebuffers to about 2.5 million pixels.
+function pixelRatio(width: number, height: number) {
+  return Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2_500_000 / (width * height)));
 }
 
 function verticalFieldOfView(aspect: number): number {
@@ -91,6 +100,9 @@ export default function BrainStage({
   style,
   initialMode = "diff",
   onRegionSelect,
+  onFrameReady,
+  selectedRegionId,
+  actions,
 }: BrainStageProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
@@ -111,7 +123,45 @@ export default function BrainStage({
     useState<OrbitPresetId | null>(DEFAULT_ORBIT_PRESET);
 
   const [hoveredRegionId, setHoveredRegionId] = useState<string | null>(null);
-  const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [rendererName, setRendererName] = useState("Preparing WebGL");
+  const [captureError, setCaptureError] = useState("");
+
+  useEffect(() => {
+    const onChange = () => setExpanded(document.fullscreenElement === stageRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  async function toggleExpanded() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (document.fullscreenEnabled) await stageRef.current?.requestFullscreen();
+      else setExpanded(!expanded);
+    } catch {
+      setExpanded(!expanded);
+    }
+  }
+
+  function saveSurface() {
+    const handle = threeRef.current;
+    if (!handle) return;
+    const { renderer, scene, camera } = handle;
+    const canvas = renderer.domElement;
+    renderer.render(scene, camera);
+    canvas.toBlob(blob => {
+      if (!blob) {
+        setCaptureError("Unable to save the surface. Please retry.");
+        return;
+      }
+      setCaptureError("");
+      const link = document.createElement("a");
+      link.download = `cortexlab-${comparison.provenance}-${showAnatomy ? "anatomy" : viewMode}.png`;
+      link.href = URL.createObjectURL(blob);
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }, "image/png");
+  }
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [regionQuery, setRegionQuery] = useState("");
@@ -142,7 +192,6 @@ export default function BrainStage({
   }, [onRegionSelect]);
 
   const selectRegion = useCallback((nextId: string | null) => {
-    setSelectedRegionId(nextId);
     onRegionSelectRef.current?.(nextId);
   }, []);
 
@@ -186,7 +235,7 @@ export default function BrainStage({
   );
 
   const activeInspection = useMemo(() => {
-    const targetId = hoveredRegionId ?? selectedRegionId;
+    const targetId = selectedRegionId ?? hoveredRegionId;
     if (!targetId || !mesh) return null;
     return inspectRegion(targetId, mesh, regionTables, viewMode);
   }, [hoveredRegionId, selectedRegionId, mesh, regionTables, viewMode]);
@@ -223,7 +272,10 @@ export default function BrainStage({
       return () => cancelAnimationFrame(reportError);
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const gl = renderer.getContext();
+    const debug = gl.getExtension("WEBGL_debug_renderer_info");
+    const gpu: string = gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
+    const showRenderer = requestAnimationFrame(() => setRendererName(gpu));
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -231,6 +283,7 @@ export default function BrainStage({
 
     const initWidth = Math.max(1, host.clientWidth);
     const initHeight = Math.max(1, host.clientHeight);
+    renderer.setPixelRatio(pixelRatio(initWidth, initHeight));
     renderer.setSize(initWidth, initHeight, false);
     host.appendChild(renderer.domElement);
 
@@ -247,7 +300,7 @@ export default function BrainStage({
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
+    controls.dampingFactor = BASE_DAMPING_FACTOR;
     controls.enablePan = true;
     controls.panSpeed = 0.65;
     controls.rotateSpeed = 0.72;
@@ -280,7 +333,9 @@ export default function BrainStage({
     );
     lhGeo.setAttribute("normal", new THREE.BufferAttribute(mesh.lhNormals, 3));
     const lhColorBuffer = new Float32Array(mesh.lhVertexCount * 3);
+    const lhBaseColors = new Float32Array(mesh.lhVertexCount * 3);
     const lhColorAttr = new THREE.BufferAttribute(lhColorBuffer, 3);
+    lhColorAttr.setUsage(THREE.DynamicDrawUsage);
     lhGeo.setAttribute("color", lhColorAttr);
     lhGeo.setIndex(new THREE.BufferAttribute(mesh.lhIndices, 1));
     lhGeo.computeBoundingSphere();
@@ -292,7 +347,9 @@ export default function BrainStage({
     );
     rhGeo.setAttribute("normal", new THREE.BufferAttribute(mesh.rhNormals, 3));
     const rhColorBuffer = new Float32Array(mesh.rhVertexCount * 3);
+    const rhBaseColors = new Float32Array(mesh.rhVertexCount * 3);
     const rhColorAttr = new THREE.BufferAttribute(rhColorBuffer, 3);
+    rhColorAttr.setUsage(THREE.DynamicDrawUsage);
     rhGeo.setAttribute("color", rhColorAttr);
     rhGeo.setIndex(new THREE.BufferAttribute(mesh.rhIndices, 1));
     rhGeo.computeBoundingSphere();
@@ -309,6 +366,8 @@ export default function BrainStage({
     // Demand-based render loop & camera tweening
     let rafId: number | null = null;
     let disposed = false;
+    let inRenderTick = false;
+    let lastTickTime: number | null = null;
 
     interface CameraTween {
       startOrbit: THREE.Spherical;
@@ -320,6 +379,9 @@ export default function BrainStage({
     }
     let activeTween: CameraTween | null = null;
     const orbit = new THREE.Spherical();
+    const tweenStartOffset = new THREE.Vector3();
+    const tweenEndPos = new THREE.Vector3();
+    const tweenEndTarget = new THREE.Vector3();
 
     const prevCamPos = new THREE.Vector3().copy(camera.position);
     const prevTarget = new THREE.Vector3().copy(controls.target);
@@ -328,11 +390,19 @@ export default function BrainStage({
       rafId = null;
       if (disposed) return;
 
+      const dt =
+        lastTickTime === null
+          ? 1 / 60
+          : Math.min(0.05, Math.max(1 / 240, (now - lastTickTime) / 1000));
+      lastTickTime = now;
+      controls.dampingFactor = 1 - Math.pow(1 - BASE_DAMPING_FACTOR, dt * 60);
+
       let keepAnimating = false;
 
       if (activeTween) {
+        if (activeTween.startTime < 0) activeTween.startTime = now;
         const elapsed = now - activeTween.startTime;
-        const rawT = Math.min(1, elapsed / activeTween.durationMs);
+        const rawT = Math.max(0, Math.min(1, elapsed / activeTween.durationMs));
         // Smooth cubic ease-out
         const eased = 1 - Math.pow(1 - rawT, 3);
         const { startOrbit, endOrbit } = activeTween;
@@ -352,7 +422,9 @@ export default function BrainStage({
 
       prevCamPos.copy(camera.position);
       prevTarget.copy(controls.target);
+      inRenderTick = true;
       controls.update();
+      inRenderTick = false;
 
       const camDeltaSq =
         camera.position.distanceToSquared(prevCamPos) +
@@ -365,6 +437,8 @@ export default function BrainStage({
 
       if (keepAnimating && !disposed) {
         scheduleRender();
+      } else {
+        lastTickTime = null;
       }
     };
 
@@ -377,26 +451,30 @@ export default function BrainStage({
       pos: readonly [number, number, number],
       target: readonly [number, number, number],
     ) => {
-      const endPos = new THREE.Vector3(pos[0], pos[1], pos[2]);
-      const endTarget = new THREE.Vector3(target[0], target[1], target[2]);
+      tweenEndPos.set(pos[0], pos[1], pos[2]);
+      tweenEndTarget.set(target[0], target[1], target[2]);
       if (prefersReducedMotion(host)) {
         activeTween = null;
-        camera.position.copy(endPos);
-        controls.target.copy(endTarget);
+        camera.position.copy(tweenEndPos);
+        controls.target.copy(tweenEndTarget);
         controls.update();
         scheduleRender();
         return;
       }
-      const startOrbit = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
-      const endOrbit = new THREE.Spherical().setFromVector3(endPos.sub(endTarget));
+      const startOrbit = new THREE.Spherical().setFromVector3(
+        tweenStartOffset.copy(camera.position).sub(controls.target),
+      );
+      const endOrbit = new THREE.Spherical().setFromVector3(
+        tweenEndPos.sub(tweenEndTarget),
+      );
       const angle = endOrbit.theta - startOrbit.theta;
       endOrbit.theta = startOrbit.theta + Math.atan2(Math.sin(angle), Math.cos(angle));
       activeTween = {
         startOrbit,
         endOrbit,
         startTarget: controls.target.clone(),
-        endTarget,
-        startTime: performance.now(),
+        endTarget: tweenEndTarget.clone(),
+        startTime: -1,
         durationMs: 360,
       };
       scheduleRender();
@@ -426,18 +504,30 @@ export default function BrainStage({
     };
 
     const handleControlChange = () => {
-      scheduleRender();
+      if (!inRenderTick) scheduleRender();
     };
 
     controls.addEventListener("start", handleControlStart);
     controls.addEventListener("change", handleControlChange);
 
-    // Raycasting for hover & click region picking
+    // Raycasting for hover & click region picking (coalesced to once per frame on pointermove)
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
+    const pickables: THREE.Object3D[] = [];
+    const localPoint = new THREE.Vector3();
     let pointerDownPos: { x: number; y: number } | null = null;
+    let hoverRafId: number | null = null;
+    let pendingHoverX = 0;
+    let pendingHoverY = 0;
 
-    const pickRegionAtEvent = (event: PointerEvent): string | null => {
+    const cancelHoverPick = () => {
+      if (hoverRafId !== null) {
+        window.cancelAnimationFrame(hoverRafId);
+        hoverRafId = null;
+      }
+    };
+
+    const pickRegionAtClient = (clientX: number, clientY: number): string | null => {
       const currentMesh = meshRef.current;
       if (!currentMesh) return null;
 
@@ -445,12 +535,12 @@ export default function BrainStage({
       if (rect.width <= 0 || rect.height <= 0) return null;
 
       pointer.set(
-        ((event.clientX - rect.left) / rect.width) * 2 - 1,
-        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1,
       );
       raycaster.setFromCamera(pointer, camera);
 
-      const pickables: THREE.Object3D[] = [];
+      pickables.length = 0;
       if (lhMesh.visible) pickables.push(lhMesh);
       if (rhMesh.visible) pickables.push(rhMesh);
       if (pickables.length === 0) return null;
@@ -463,51 +553,60 @@ export default function BrainStage({
 
       const isRh = hit.object === rhMesh;
       const offsetIdx = isRh ? currentMesh.lhVertexCount : 0;
-      const candidateVerts = [
-        hit.face.a + offsetIdx,
-        hit.face.b + offsetIdx,
-        hit.face.c + offsetIdx,
-      ];
+      const posAttr = (hit.object as THREE.Mesh).geometry.getAttribute("position");
+      localPoint.copy(hit.point);
+      hit.object.worldToLocal(localPoint);
 
-      // Pick the face vertex closest to hit.point, falling back to mapped neighbors
-      const posAttr = (hit.object as THREE.Mesh).geometry.getAttribute(
-        "position",
+      const va = hit.face.a;
+      const vb = hit.face.b;
+      const vc = hit.face.c;
+      const da =
+        (posAttr.getX(va) - localPoint.x) ** 2 +
+        (posAttr.getY(va) - localPoint.y) ** 2 +
+        (posAttr.getZ(va) - localPoint.z) ** 2;
+      const db =
+        (posAttr.getX(vb) - localPoint.x) ** 2 +
+        (posAttr.getY(vb) - localPoint.y) ** 2 +
+        (posAttr.getZ(vb) - localPoint.z) ** 2;
+      const dc =
+        (posAttr.getX(vc) - localPoint.x) ** 2 +
+        (posAttr.getY(vc) - localPoint.y) ** 2 +
+        (posAttr.getZ(vc) - localPoint.z) ** 2;
+
+      let v0 = va, d0 = da;
+      let v1 = vb, d1 = db;
+      let v2 = vc, d2 = dc;
+      if (d1 < d0) { const tv = v0, td = d0; v0 = v1; d0 = d1; v1 = tv; d1 = td; }
+      if (d2 < d1) { const tv = v1, td = d1; v1 = v2; d1 = d2; v2 = tv; d2 = td; }
+      if (d1 < d0) { const tv = v0; v0 = v1; v1 = tv; }
+
+      return (
+        currentMesh.vertexToRegion[v0 + offsetIdx] ??
+        currentMesh.vertexToRegion[v1 + offsetIdx] ??
+        currentMesh.vertexToRegion[v2 + offsetIdx] ??
+        null
       );
-      const localPoint = hit.object.worldToLocal(hit.point.clone());
-      const localVerts = [hit.face.a, hit.face.b, hit.face.c];
-      const bestOrder = [0, 1, 2];
-      bestOrder.sort((ia, ib) => {
-        const va = localVerts[ia];
-        const vb = localVerts[ib];
-        const da =
-          (posAttr.getX(va) - localPoint.x) ** 2 +
-          (posAttr.getY(va) - localPoint.y) ** 2 +
-          (posAttr.getZ(va) - localPoint.z) ** 2;
-        const db =
-          (posAttr.getX(vb) - localPoint.x) ** 2 +
-          (posAttr.getY(vb) - localPoint.y) ** 2 +
-          (posAttr.getZ(vb) - localPoint.z) ** 2;
-        return da - db;
-      });
-
-      for (const idx of bestOrder) {
-        const rid = currentMesh.vertexToRegion[candidateVerts[idx]];
-        if (rid) return rid;
-      }
-      return null;
     };
 
     const handlePointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
+      cancelHoverPick();
       pointerDownPos = { x: event.clientX, y: event.clientY };
     };
 
     const handlePointerMove = (event: PointerEvent) => {
       if (event.buttons !== 0) return;
-      const nextHovered = pickRegionAtEvent(event);
-      if (nextHovered !== hoveredRef.current) {
-        setHoveredRegionId(nextHovered);
-      }
+      pendingHoverX = event.clientX;
+      pendingHoverY = event.clientY;
+      if (hoverRafId !== null) return;
+      hoverRafId = window.requestAnimationFrame(() => {
+        hoverRafId = null;
+        if (disposed) return;
+        const nextHovered = pickRegionAtClient(pendingHoverX, pendingHoverY);
+        if (nextHovered !== hoveredRef.current) {
+          setHoveredRegionId(nextHovered);
+        }
+      });
     };
 
     const handlePointerUp = (event: PointerEvent) => {
@@ -517,7 +616,7 @@ export default function BrainStage({
       pointerDownPos = null;
       if (dx * dx + dy * dy > 25) return; // Dragged to orbit, not a click
 
-      const clickedId = pickRegionAtEvent(event);
+      const clickedId = pickRegionAtClient(event.clientX, event.clientY);
       if (clickedId) {
         selectRegion(clickedId === selectedRef.current ? null : clickedId);
       } else if (selectedRef.current !== null) {
@@ -526,6 +625,7 @@ export default function BrainStage({
     };
 
     const handlePointerLeave = () => {
+      cancelHoverPick();
       pointerDownPos = null;
       if (hoveredRef.current !== null) {
         setHoveredRegionId(null);
@@ -550,17 +650,25 @@ export default function BrainStage({
     dom.addEventListener("webglcontextlost", handleContextLost);
     dom.addEventListener("webglcontextrestored", handleContextRestored);
 
-    // Responsive sizing via ResizeObserver
+    // Responsive sizing via ResizeObserver (skip no-op backbuffer reallocations)
+    let lastW = initWidth;
+    let lastH = initHeight;
+    let lastDpr = renderer.getPixelRatio();
     const resizeObserver = new ResizeObserver((entries) => {
       if (disposed) return;
       const entry = entries[0];
       if (!entry) return;
       const w = Math.max(1, Math.floor(entry.contentRect.width));
       const h = Math.max(1, Math.floor(entry.contentRect.height));
+      const nextDpr = pixelRatio(w, h);
+      if (w === lastW && h === lastH && nextDpr === lastDpr) return;
+      lastW = w;
+      lastH = h;
+      lastDpr = nextDpr;
       camera.aspect = w / h;
       camera.fov = verticalFieldOfView(camera.aspect);
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(nextDpr);
       renderer.setSize(w, h, false);
       scheduleRender();
     });
@@ -575,6 +683,11 @@ export default function BrainStage({
       rhMesh,
       lhColorAttr,
       rhColorAttr,
+      lhBaseColors,
+      rhBaseColors,
+      baseDirty: true,
+      lastHoveredRegionId: null,
+      lastSelectedRegionId: null,
       scheduleRender,
       tweenTo,
       nudgeOrbit,
@@ -584,6 +697,8 @@ export default function BrainStage({
 
     return () => {
       disposed = true;
+      cancelAnimationFrame(showRenderer);
+      cancelHoverPick();
       threeRef.current = null;
 
       if (rafId !== null) {
@@ -611,39 +726,153 @@ export default function BrainStage({
     };
   }, [mesh, selectRegion]);
 
-  // Update per-vertex colors whenever data, mode, or highlight changes
+  // Rebuild un-highlighted linear RGB base buffers only when data or display mode changes
   useEffect(() => {
     const handle = threeRef.current;
     if (!handle || !mesh) return;
 
+    const mode = showAnatomy ? "anatomy" : viewMode;
     fillHemisphereColorBuffer({
-      target: handle.lhColorAttr.array as Float32Array,
+      target: handle.lhBaseColors,
       values: vertexValues,
       sulcalShade: mesh.lhSulcalShade,
       vertexOffset: 0,
       vertexCount: mesh.lhVertexCount,
-      mode: showAnatomy ? "anatomy" : viewMode,
+      mode,
       vertexToRegion: mesh.vertexToRegion,
-      hoveredRegionId,
-      selectedRegionId,
+      hoveredRegionId: null,
+      selectedRegionId: null,
     });
-    handle.lhColorAttr.needsUpdate = true;
-
     fillHemisphereColorBuffer({
-      target: handle.rhColorAttr.array as Float32Array,
+      target: handle.rhBaseColors,
       values: vertexValues,
       sulcalShade: mesh.rhSulcalShade,
       vertexOffset: mesh.lhVertexCount,
       vertexCount: mesh.rhVertexCount,
-      mode: showAnatomy ? "anatomy" : viewMode,
+      mode,
       vertexToRegion: mesh.vertexToRegion,
-      hoveredRegionId,
-      selectedRegionId,
+      hoveredRegionId: null,
+      selectedRegionId: null,
     });
-    handle.rhColorAttr.needsUpdate = true;
+    handle.baseDirty = true;
+  }, [mesh, vertexValues, viewMode, showAnatomy]);
 
+  // Apply selection/hover highlights directly from cached base buffers (partial GPU upload on hover)
+  useEffect(() => {
+    const handle = threeRef.current;
+    if (!handle || !mesh) return;
+
+    const lhTarget = handle.lhColorAttr.array as Float32Array;
+    const rhTarget = handle.rhColorAttr.array as Float32Array;
+
+    if (handle.baseDirty || selectedRegionId !== handle.lastSelectedRegionId) {
+      applyHighlightBuffer(
+        lhTarget,
+        handle.lhBaseColors,
+        0,
+        mesh.lhVertexCount,
+        mesh.vertexToRegion,
+        hoveredRegionId,
+        selectedRegionId,
+      );
+      handle.lhColorAttr.clearUpdateRanges();
+      handle.lhColorAttr.needsUpdate = true;
+
+      applyHighlightBuffer(
+        rhTarget,
+        handle.rhBaseColors,
+        mesh.lhVertexCount,
+        mesh.rhVertexCount,
+        mesh.vertexToRegion,
+        hoveredRegionId,
+        selectedRegionId,
+      );
+      handle.rhColorAttr.clearUpdateRanges();
+      handle.rhColorAttr.needsUpdate = true;
+
+      handle.baseDirty = false;
+    } else if (hoveredRegionId !== handle.lastHoveredRegionId) {
+      const updateRegion = (rid: string | null) => {
+        if (!rid) return;
+        const verts = mesh.regionVertices.get(rid);
+        if (!verts || verts.length === 0) return;
+
+        let lhMin = Infinity;
+        let lhMax = -1;
+        let rhMin = Infinity;
+        let rhMax = -1;
+
+        for (let i = 0; i < verts.length; i++) {
+          const vi = verts[i];
+          if (vi < mesh.lhVertexCount) {
+            applyHighlightToVertex(
+              lhTarget,
+              handle.lhBaseColors,
+              vi,
+              rid,
+              hoveredRegionId,
+              selectedRegionId,
+            );
+            const o = vi * 3;
+            if (o < lhMin) lhMin = o;
+            if (o > lhMax) lhMax = o;
+          } else {
+            const localIdx = vi - mesh.lhVertexCount;
+            applyHighlightToVertex(
+              rhTarget,
+              handle.rhBaseColors,
+              localIdx,
+              rid,
+              hoveredRegionId,
+              selectedRegionId,
+            );
+            const o = localIdx * 3;
+            if (o < rhMin) rhMin = o;
+            if (o > rhMax) rhMax = o;
+          }
+        }
+
+        if (lhMax >= 0) {
+          if (handle.lhColorAttr.updateRanges.length >= MAX_DIRTY_RANGES) {
+            handle.lhColorAttr.clearUpdateRanges();
+          } else {
+            handle.lhColorAttr.addUpdateRange(lhMin, lhMax - lhMin + 3);
+          }
+          handle.lhColorAttr.needsUpdate = true;
+        }
+        if (rhMax >= 0) {
+          if (handle.rhColorAttr.updateRanges.length >= MAX_DIRTY_RANGES) {
+            handle.rhColorAttr.clearUpdateRanges();
+          } else {
+            handle.rhColorAttr.addUpdateRange(rhMin, rhMax - rhMin + 3);
+          }
+          handle.rhColorAttr.needsUpdate = true;
+        }
+      };
+
+      updateRegion(handle.lastHoveredRegionId);
+      updateRegion(hoveredRegionId);
+    } else {
+      return;
+    }
+
+    handle.lastHoveredRegionId = hoveredRegionId;
+    handle.lastSelectedRegionId = selectedRegionId;
     handle.scheduleRender();
   }, [mesh, vertexValues, viewMode, showAnatomy, hoveredRegionId, selectedRegionId]);
+
+  // Queue the reveal after the updated vertex buffer has reached the canvas.
+  useEffect(() => {
+    if (!onFrameReady) return;
+    if (meshError || webglError || contextLost) {
+      onFrameReady();
+      return;
+    }
+    if (!mesh || !threeRef.current) return;
+    threeRef.current.scheduleRender();
+    const frame = requestAnimationFrame(onFrameReady);
+    return () => cancelAnimationFrame(frame);
+  }, [mesh, vertexValues, meshError, webglError, contextLost, onFrameReady]);
 
   // Update hemisphere visibility
   useEffect(() => {
@@ -687,14 +916,17 @@ export default function BrainStage({
     threeRef.current?.tweenTo(pose.position, pose.target);
   }, []);
 
-  const handleFocusSelectedRegion = useCallback(() => {
-    if (!selectedRegionId || !mesh) return;
-    const meta = mesh.regionMeta.get(selectedRegionId);
+  const focusRegion = useCallback((id: string) => {
+    if (!mesh) return;
+    const meta = mesh.regionMeta.get(id);
     if (!meta) return;
+    if (hemisphereFilter !== "both" && hemisphereFilter !== meta.hemisphere) setHemisphereFilter(meta.hemisphere);
     setActivePreset(null);
     const pose = computeFocusCameraForRegion(meta);
     threeRef.current?.tweenTo(pose.position, pose.target);
-  }, [selectedRegionId, mesh]);
+  }, [hemisphereFilter, mesh]);
+
+  useImperativeHandle(actions, () => ({ focusRegion }), [focusRegion]);
 
   const handleStageKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -754,6 +986,8 @@ export default function BrainStage({
           setDrawerOpen(false);
         } else if (selectedRegionId) {
           selectRegion(null);
+        } else if (!document.fullscreenElement) {
+          setExpanded(false);
         }
       } else if (event.key === "ArrowLeft") {
         event.preventDefault();
@@ -803,6 +1037,7 @@ export default function BrainStage({
       ref={stageRef}
       className={className ? `${styles.stage} ${className}` : styles.stage}
       style={style}
+      data-expanded={expanded}
       tabIndex={0}
       role="region"
       aria-label="Interactive 3D fsaverage5 pial cortical comparison stage"
@@ -822,30 +1057,20 @@ export default function BrainStage({
         {liveAnnouncement}
       </div>
 
-      {/* Top HUD */}
+      <div className={styles.dataset}>
+        <span data-synthetic={isSynthetic}>
+          {isSynthetic ? "SYNTHETIC DEMO · NO BRAIN PREDICTION" :
+            comparison.provenance === "live_model" ? "LIVE MODEL OUTPUT" : "PRECOMPUTED MODEL OUTPUT"}
+        </span>
+        <span title={rendererName}>
+          {webglError || contextLost ? "3D unavailable" :
+            /swiftshader|llvmpipe|software|warp/i.test(rendererName) ? "Software WebGL" :
+            rendererName.match(/(?:GeForce|Radeon|Intel)[^,(]+/i)?.[0] ?? "WebGL 2"}
+        </span>
+      </div>
+
       <div className={styles.topBar}>
         <div className={styles.topLeft}>
-          <div
-            className={
-              isSynthetic
-                ? `${styles.provenancePill} ${styles.provenancePillSynthetic}`
-                : styles.provenancePill
-            }
-          >
-            <span
-              className={
-                isSynthetic
-                  ? `${styles.provenanceDot} ${styles.provenanceDotSynthetic}`
-                  : styles.provenanceDot
-              }
-              aria-hidden="true"
-            />
-            <span>{getProvenanceLabel(comparison.provenance)}</span>
-            <span className={styles.provenanceMeta}>
-              {comparison.model_info.mesh} · {comparison.model_info.name}
-            </span>
-          </div>
-
           {activeInspection && (
             <div
               className={
@@ -860,9 +1085,9 @@ export default function BrainStage({
                     <span className={styles.hemiBadge}>
                       {activeInspection.meta.hemisphere}
                     </span>
-                    <h3 className={styles.inspectorTitle}>
+                    <h2 className={styles.inspectorTitle}>
                       {activeInspection.meta.displayName}
-                    </h3>
+                    </h2>
                   </div>
                   <div className={styles.inspectorSub}>
                     {activeInspection.meta.id} ·{" "}
@@ -905,7 +1130,7 @@ export default function BrainStage({
                   <button
                     type="button"
                     className={styles.miniBtn}
-                    onClick={handleFocusSelectedRegion}
+                    onClick={() => focusRegion(activeInspection.meta.id)}
                   >
                     Focus Region
                   </button>
@@ -1015,8 +1240,17 @@ export default function BrainStage({
               Regions{mesh ? ` (${rankedRegions.length})` : ""}
             </button>
           </div>
+          <div className={styles.actions}>
+            <button type="button" className={styles.segmentBtn} aria-label="Save surface PNG" title="Save surface PNG"
+              disabled={!mesh || !!webglError || contextLost} onClick={saveSurface}><Camera size={17} /></button>
+            <button type="button" className={styles.segmentBtn} aria-label={expanded ? "Exit fullscreen" : "Expand viewport"}
+              title={expanded ? "Exit fullscreen" : "Expand viewport"} onClick={toggleExpanded}>
+              {expanded ? <Minimize size={17} /> : <Maximize size={17} />}
+            </button>
+          </div>
         </div>
       </div>
+      {captureError && <div className={styles.contextBanner} role="alert">{captureError}</div>}
 
       {/* Accessible Region Drawer */}
       {drawerOpen && mesh && (
@@ -1026,7 +1260,7 @@ export default function BrainStage({
           aria-label="Cortical regions browser"
         >
           <div className={styles.drawerHeader}>
-            <h3 className={styles.drawerTitle}>Destrieux Cortical Regions</h3>
+            <h2 className={styles.drawerTitle}>Destrieux Cortical Regions</h2>
             <button
               type="button"
               className={styles.miniBtn}
@@ -1102,11 +1336,7 @@ export default function BrainStage({
                     onClick={() => {
                       const next = isSelected ? null : item.meta.id;
                       selectRegion(next);
-                      if (next) {
-                        setActivePreset(null);
-                        const pose = computeFocusCameraForRegion(item.meta);
-                        threeRef.current?.tweenTo(pose.position, pose.target);
-                      }
+                      if (next) focusRegion(next);
                     }}
                   >
                     <span className={styles.regionOptionName}>
@@ -1176,9 +1406,7 @@ export default function BrainStage({
               )}
             </>
           )}
-          <div className={styles.legendNote}>
-            Cortical proxy surface only · No subcortical or diagnostic claims
-          </div>
+
         </div>
 
         <div className={styles.orbitCluster}>
@@ -1199,7 +1427,7 @@ export default function BrainStage({
                       ? `${styles.segmentBtn} ${styles.segmentBtnActive}`
                       : styles.segmentBtn
                   }
-                  aria-label={preset.label}
+                  aria-label={preset.label.includes("(") ? `${preset.shortLabel} · ${preset.label.split(" ")[0]}` : preset.label}
                   aria-pressed={active}
                   onClick={() => applyPreset(presetId)}
                 >
@@ -1212,14 +1440,13 @@ export default function BrainStage({
               type="button"
               className={styles.segmentBtn}
               onClick={handleResetView}
-              title="Reset view (R or Home)"
+              aria-label="Reset" title="Reset view (R or Home)"
             >
-              Reset
+              <RotateCcw size={14} />
             </button>
           </div>
           <div className={styles.hintText}>
-            Drag orbit · Scroll zoom · Click parcel · Arrows rotate · 1/2/3
-            mode · R reset
+            Drag to rotate · Scroll to zoom · Select a region to inspect
           </div>
         </div>
       </div>
@@ -1236,7 +1463,7 @@ export default function BrainStage({
         <div className={styles.overlayCenter} role="status" aria-live="polite">
           <div className={styles.statusCard}>
             <div className={styles.spinner} aria-hidden="true" />
-            <h3 className={styles.statusTitle}>Loading cortical surface</h3>
+            <h2 className={styles.statusTitle}>Loading cortical surface</h2>
             <p className={styles.statusBody}>
               Preparing fsaverage5 pial geometry (20,484 vertices · 148
               Destrieux parcels)…
@@ -1249,7 +1476,7 @@ export default function BrainStage({
       {meshError && (
         <div className={styles.overlayCenter} role="alert">
           <div className={styles.statusCard}>
-            <h3 className={styles.statusTitle}>Cortical mesh unavailable</h3>
+            <h2 className={styles.statusTitle}>Cortical mesh unavailable</h2>
             <p className={styles.statusBody}>{meshError}</p>
             <div style={{ marginTop: "12px" }}>
               <button
@@ -1268,7 +1495,7 @@ export default function BrainStage({
       {webglError && (
         <div className={styles.overlayCenter} role="alert">
           <div className={styles.statusCard}>
-            <h3 className={styles.statusTitle}>3D WebGL viewport unavailable</h3>
+            <h2 className={styles.statusTitle}>3D WebGL viewport unavailable</h2>
             <p className={styles.statusBody}>
               This environment could not create a WebGL rendering context (
               {webglError}). Regional comparison readouts remain available

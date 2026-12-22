@@ -1,107 +1,81 @@
-"use client";
-
-import { AlertTriangle, CheckCircle2, Compass } from "lucide-react";
-import React from "react";
 import type { CompareResponse } from "@/types/comparison";
+import styles from "./Studio.module.css";
 
-interface InterpretationPanelProps {
-  comparison: CompareResponse;
-}
+export function InterpretationPanel({ comparison }: { comparison: CompareResponse }) {
+  const { preferred_design, confidence_qualifier, summary, recommendations, limitations } = comparison.interpretation;
+  const a = comparison.design_a.image_metrics;
+  const b = comparison.design_b.image_metrics;
 
-export function InterpretationPanel({ comparison }: InterpretationPanelProps) {
-  const { interpretation, provenance } = comparison;
-  const { preferred_design, confidence_qualifier, summary, recommendations, limitations } =
-    interpretation;
-
-  const badgeStyles =
-    preferred_design === "A"
-      ? "border-[#4fd1c5]/40 bg-[#4fd1c5]/12 text-[#4fd1c5]"
-      : preferred_design === "B"
-        ? "border-[#f6876c]/40 bg-[#f6876c]/12 text-[#f6876c]"
-        : "border-[#e2c275]/40 bg-[#e2c275]/12 text-[#e2c275]";
-
-  const verdictHeading =
-    preferred_design === "INCONCLUSIVE"
-      ? "Inconclusive Pair"
-      : `Design ${preferred_design} Preferred`;
+  const review = comparison.thumbnail_review;
+  if (review) return (
+    <section aria-label="Thumbnail analysis" className={styles.analysis}>
+      <div>
+        <h2 className={styles.eyebrow}>Score breakdown</h2>
+        <h3>{review.summary}</h3>
+        {review.video_title && <p className="wrap-anywhere">Video title · <strong>{review.video_title}</strong></p>}
+        {review.metrics.map(metric => (
+          <div key={metric.label} className="my-4">
+            <strong>{metric.label}</strong>
+            <div className={styles.scores}>
+              {(["A", "B"] as const).map(side => {
+                const value = side === "A" ? metric.a : metric.b;
+                return <div key={side} data-winner={value > Math.min(metric.a, metric.b)}>
+                  <span>{side}</span>
+                  <div><i style={{width: value + "%"}} /></div>
+                  <strong>{value}</strong>
+                </div>;
+              })}
+            </div>
+          </div>
+        ))}
+        <ul>{review.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
+      </div>
+      <div>
+        <h2 className={styles.eyebrow}>What to try next</h2>
+        {review.suggestions.map(tip => <p key={tip}>{tip}</p>)}
+      </div>
+      <div>
+        <h2 className={styles.eyebrow}>{review.model}</h2>
+        <p>Each score runs from 0 to 100. It describes the preview, without estimating click probability or measuring a brain response.</p>
+      </div>
+    </section>
+  );
 
   return (
-    <section
-      aria-label="Verdict and Actionable Design Hypotheses"
-      className="rounded-xl border border-[#f2efe9]/10 bg-[#111318] p-4"
-    >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Compass className="h-4 w-4 text-[#e2c275]" aria-hidden="true" />
-          <h2 className="text-sm font-semibold tracking-tight text-[#f2efe9]">
-            Editorial Verdict &amp; Suggestions
-          </h2>
+    <section aria-label="Verdict and Actionable Design Hypotheses" className={styles.analysis}>
+      {a && b && (
+        <div>
+          <h2 className={styles.eyebrow}>Observed differences</h2>
+          <ul>
+            {(["brightness", "contrast", "edge_density"] as const).map(key => {
+              const delta = a[key] - b[key];
+              const feature = key === "edge_density" ? "Edge density" : key === "brightness" ? "Brightness" : "Contrast";
+              return (
+                <li key={key}>
+                  {feature} {Math.abs(delta) < 0.0005
+                    ? "is nearly identical in both designs."
+                    : <>is <strong>{(Math.abs(delta) * 100).toFixed(1)} percentage points higher in {delta > 0 ? "A" : "B"}</strong>.</>}
+                </li>
+              );
+            })}
+          </ul>
         </div>
-        <span
-          className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${badgeStyles}`}
-        >
-          {verdictHeading}
-        </span>
+      )}
+      <div>
+        <h2 className={styles.eyebrow}>Interpretation</h2>
+        <h3>{preferred_design === "INCONCLUSIVE" ? "No clear winner" : `Design ${preferred_design} preferred`}</h3>
+        <p>{summary}</p>
+        <p>{confidence_qualifier}</p>
       </div>
-
-      <div className="mb-3 rounded-lg border border-[#f2efe9]/10 bg-[#0d0f13] p-3.5">
-        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-          <p className="font-serif text-lg leading-snug text-[#f2efe9]">
-            {verdictHeading}
-          </p>
-          <span className="font-mono text-[10px] uppercase tracking-wider text-[#a8a49c]">
-            {confidence_qualifier}
-          </span>
+      {recommendations.length > 0 && (
+        <div>
+          <h2 className={styles.eyebrow}>Next steps</h2>
+          {recommendations.map(rec => <p key={rec}>{rec}</p>)}
         </div>
-        <p className="text-xs leading-relaxed text-[#d4d0c7]">{summary}</p>
-        {provenance === "synthetic_demo" && (
-          <p className="mt-2 font-mono text-[10px] text-[#e2c275]">
-            Synthetic demonstration hypothesis — not derived from human fMRI or clinical trials.
-          </p>
-        )}
-      </div>
-
-      {/* Actionable Recommendations */}
-      <div className="mb-3">
-        <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#f2efe9]">
-          <CheckCircle2 className="h-3.5 w-3.5 text-[#4fd1c5]" aria-hidden="true" />
-          Actionable Design Suggestions
-        </h3>
-        {recommendations.length > 0 ? (
-          <ol className="space-y-1.5">
-            {recommendations.map((rec, idx) => (
-              <li
-                key={`${idx}-${rec.slice(0, 24)}`}
-                className="flex gap-2.5 rounded-lg border border-[#f2efe9]/8 bg-[#0d0f13] px-3 py-2 text-xs leading-relaxed text-[#d4d0c7]"
-              >
-                <span className="font-mono text-[11px] font-semibold text-[#e2c275]">
-                  0{idx + 1}
-                </span>
-                <span>{rec}</span>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="text-xs text-[#a8a49c]">
-            No specific design revisions returned for this pair.
-          </p>
-        )}
-      </div>
-
-      {/* Limitations & Scientific Guardrails */}
-      <div className="rounded-lg border border-[#e2c275]/20 bg-[#e2c275]/[0.04] p-3">
-        <h3 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#e2c275]">
-          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-          Scope &amp; Limitations
-        </h3>
-        <ul className="space-y-1 text-[11px] leading-relaxed text-[#b8b4ab]">
-          {limitations.map((lim, idx) => (
-            <li key={`${idx}-${lim.slice(0, 20)}`}>• {lim}</li>
-          ))}
-          <li>
-            • Cortical pial surface hypotheses only: no measured-human, subcortical, or diagnostic claims.
-          </li>
-        </ul>
+      )}
+      <div>
+        <h2 className={styles.eyebrow}>Limits</h2>
+        <ul>{limitations.map(lim => <li key={lim}>{lim}</li>)}</ul>
       </div>
     </section>
   );

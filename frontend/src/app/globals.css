@@ -1,8 +1,25 @@
 @import "tailwindcss";
 
+@media (prefers-reduced-motion: no-preference) {
+  [data-refreshing][data-reduced-motion="false"]::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(105deg, #d9ff4d 12%, #283aff 12%);
+    z-index: 999;
+    animation: open-workspace 570ms cubic-bezier(.66,0,.17,1) both;
+  }
+}
+@keyframes open-workspace {
+  from { transform: translateX(0); }
+  to { transform: translateX(101%); visibility: hidden; }
+}
+
 @theme inline {
   --font-serif: var(--font-newsreader), Georgia, serif;
   --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-accent: var(--font-syne), var(--font-jakarta), sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
 }
 

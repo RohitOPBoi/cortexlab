@@ -1,201 +1,94 @@
 .stage {
-  --brain-bg-0: #090c12;
-  --brain-bg-1: #111724;
-  --brain-surface: rgba(15, 21, 33, 0.78);
-  --brain-surface-strong: rgba(13, 18, 29, 0.92);
-  --brain-border: rgba(148, 163, 184, 0.16);
-  --brain-border-strong: rgba(148, 163, 184, 0.3);
-  --brain-text: #f1f5f9;
-  --brain-text-muted: #94a3b8;
-  --brain-text-subtle: #64748b;
-  --brain-accent: #38bdf8;
-  --brain-warm: #fb923c;
-  --brain-amber: #fbbf24;
-
+  --brain-text: var(--ink);
+  --brain-border: var(--line);
+  --brain-border-strong: var(--hover);
+  --brain-text-muted: var(--muted);
+  --brain-text-subtle: var(--muted);
+  --brain-surface: var(--paper);
+  --brain-surface-strong: var(--paper);
+  --brain-accent: var(--accent);
   position: relative;
+  container: surface / size;
+  flex: 1;
   width: 100%;
-  height: 100%;
   min-height: 360px;
   overflow: hidden;
-  border-radius: 14px;
-  border: 1px solid var(--brain-border);
   background:
-    radial-gradient(
-      ellipse 72% 68% at 50% 48%,
-      rgba(36, 53, 82, 0.38) 0%,
-      rgba(14, 19, 30, 0.92) 62%,
-      var(--brain-bg-0) 100%
-    );
-  color: var(--brain-text);
-  font-family:
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+    radial-gradient(ellipse at 50% 46%, color-mix(in srgb, var(--muted) 11%, transparent), transparent 70%),
+    radial-gradient(circle, color-mix(in srgb, var(--muted) 17%, transparent) .7px, transparent .9px) center/21px 21px,
+    var(--ground);
+  color: var(--ink);
   user-select: none;
-  outline: none;
 }
-
-.stage:focus-visible {
-  box-shadow: 0 0 0 2px var(--brain-accent);
-}
-
-.canvasHost {
-  position: absolute;
+.stage[data-expanded=true], .stage:fullscreen {
+  position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  touch-action: none;
-  cursor: grab;
+  z-index: 90;
+  width: 100vw;
+  height: 100dvh;
+  min-height: 0;
 }
-
-.canvasHost:active {
-  cursor: grabbing;
-}
-
-.canvasHostInteractive {
-  cursor: pointer;
-}
-
-.canvasHost canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-/* Top HUD */
-.topBar {
+.stage:focus-visible { outline-offset: -3px !important; }
+.canvasHost { position: absolute; inset: 48px 0 112px; touch-action: none; cursor: grab; }
+.canvasHost:active { cursor: grabbing; }
+.canvasHostInteractive { cursor: pointer; }
+.canvasHost canvas { display: block; width: 100%; height: 100%; }
+.dataset {
   position: absolute;
-  top: 12px;
-  left: 12px;
-  right: 12px;
-  z-index: 10;
+  bottom: 0;
+  width: 100%;
+  padding: 8px 15px;
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-  pointer-events: none;
-}
-
-.topLeft {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-width: min(360px, 100%);
-  pointer-events: none;
-}
-
-.provenancePill {
-  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 999px;
-  background: var(--brain-surface);
-  border: 1px solid var(--brain-border);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  font-size: 11px;
-  line-height: 1.2;
-  letter-spacing: 0.02em;
-  color: var(--brain-text);
-  pointer-events: auto;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font: 10px var(--mono);
+  pointer-events: none;
 }
-
-.provenancePillSynthetic {
-  border-color: rgba(251, 191, 36, 0.42);
-  background: rgba(28, 22, 12, 0.82);
-}
-
-.provenanceDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--brain-accent);
-  flex-shrink: 0;
-}
-
-.provenanceDotSynthetic {
-  background: var(--brain-amber);
-}
-
-.provenanceMeta {
-  color: var(--brain-text-muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 10px;
-}
-
+.dataset span:last-child { max-width: 44%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: auto; }
+.dataset span[data-synthetic=true] { color: var(--accent); }
+.topBar { position: absolute; inset: 18px 16px auto; z-index: 10; pointer-events: none; }
+.topLeft { position: absolute; top: 56px; left: 0; width: min(280px, 100%); }
 .controlsCluster {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  pointer-events: auto;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
-
-.segmentedGroup {
+.segmentedGroup, .orbitBar, .actions {
   display: inline-flex;
   align-items: center;
+  gap: 1px;
   padding: 3px;
-  border-radius: 10px;
-  background: var(--brain-surface);
-  border: 1px solid var(--brain-border);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  gap: 2px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  pointer-events: auto;
 }
-
+.actions { border-color: transparent; background: transparent; padding-inline: 0; }
 .segmentBtn {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--brain-text-muted);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1;
-  padding: 6px 10px;
-  border-radius: 7px;
-  cursor: pointer;
-  transition:
-    background-color 140ms ease,
-    color 140ms ease;
+  display: grid;
+  place-items: center;
+  height: 29px;
+  padding: 0 clamp(7px, 1.25cqw, 14px);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  border-radius: 4px;
   white-space: nowrap;
 }
-
-.segmentBtn:hover {
-  color: var(--brain-text);
-  background: rgba(148, 163, 184, 0.12);
-}
-
-.segmentBtn:focus-visible {
-  outline: 2px solid var(--brain-accent);
-  outline-offset: 1px;
-}
-
-.segmentBtnActive {
-  background: rgba(241, 245, 249, 0.14);
-  color: var(--brain-text);
-  box-shadow: inset 0 0 0 1px rgba(241, 245, 249, 0.16);
-}
-
-.segmentBtnDiffActive {
-  background: rgba(56, 189, 248, 0.18);
-  color: #e0f2fe;
-  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
-}
+.segmentBtn:hover { background: var(--hover); color: var(--ink); }
+.segmentBtnActive { color: var(--ink); background: var(--hover); }
+.segmentBtnDiffActive, .segmentBtnDiffActive:hover { color: var(--paper); background: var(--ink); }
 
 /* Inspector Card */
 .inspectorCard {
   padding: 10px 12px;
-  border-radius: 11px;
+  border-radius: 6px;
   background: var(--brain-surface-strong);
   border: 1px solid var(--brain-border);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
   pointer-events: none;
   max-width: 320px;
@@ -279,11 +172,11 @@
 }
 
 .metricPos {
-  color: #4fd1c5;
+  color: var(--positive);
 }
 
 .metricNeg {
-  color: #f6876c;
+  color: var(--negative);
 }
 
 .inspectorActions {
@@ -314,129 +207,42 @@
   outline-offset: 1px;
 }
 
-/* Bottom HUD */
+
 .bottomBar {
   position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
-  z-index: 10;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px;
-  pointer-events: none;
-}
-
-.legendCard {
-  pointer-events: auto;
-  min-width: 220px;
-  max-width: 290px;
-  padding: 9px 11px;
-  border-radius: 10px;
-  background: var(--brain-surface);
-  border: 1px solid var(--brain-border);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-
-.legendHeader {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
-.legendTitle {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--brain-text);
-}
-
-.legendSub {
-  font-size: 10px;
-  color: var(--brain-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.legendBar {
-  height: 9px;
-  width: 100%;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-.legendTicks {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 4px;
-  font-size: 10.5px;
-  color: var(--brain-text-muted);
-  font-variant-numeric: tabular-nums;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-}
-
-.legendNote {
-  margin-top: 4px;
-  font-size: 9.5px;
-  color: var(--brain-text-subtle);
-  line-height: 1.25;
-}
-
-.orbitCluster {
+  z-index: 4;
+  bottom: 42px;
+  left: 16px;
+  right: 16px;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  pointer-events: auto;
-  margin-left: auto;
-}
-
-.orbitBar {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--brain-surface);
-  border: 1px solid var(--brain-border);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  gap: 20px;
+  pointer-events: none;
 }
-
-.orbitDivider {
-  width: 1px;
-  height: 16px;
-  margin: 0 3px;
-  background: var(--brain-border);
-}
-
-.hintText {
-  font-size: 10px;
-  color: var(--brain-text-subtle);
-  letter-spacing: 0.01em;
-}
+.legendCard { width: min(270px, 100%); text-align: center; }
+.legendTitle { font-size: 11px; color: var(--ink); }
+.legendSub { display: none; }
+.legendBar { margin-top: 6px; height: 5px; border-radius: 3px; }
+.legendTicks { display: flex; justify-content: space-between; margin-top: 4px; color: var(--muted); font: 10px var(--mono); }
+.orbitCluster { text-align: center; }
+.orbitBar { flex-wrap: wrap; justify-content: center; }
+.orbitDivider { width: 1px; height: 16px; margin: 0 3px; background: var(--line); }
+.hintText { margin-top: 8px; font-size: 11px; color: var(--muted); }
 
 /* Accessible Region Drawer */
 .regionDrawer {
   position: absolute;
-  top: 56px;
+  top: 72px;
   right: 12px;
   bottom: 64px;
   width: min(300px, calc(100% - 24px));
   z-index: 15;
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--brain-surface-strong);
   border: 1px solid var(--brain-border-strong);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48);
   overflow: hidden;
 }
@@ -469,7 +275,7 @@
   padding: 5px 8px;
   border-radius: 7px;
   border: 1px solid var(--brain-border);
-  background: rgba(9, 12, 18, 0.72);
+  background: var(--ground);
   color: var(--brain-text);
   font-size: 12px;
 }
@@ -514,8 +320,8 @@
 }
 
 .regionOptionSelected {
-  background: rgba(56, 189, 248, 0.15);
-  border-color: rgba(56, 189, 248, 0.36);
+  background: var(--well);
+  border-color: var(--accent);
 }
 
 .regionOptionName {
@@ -551,7 +357,7 @@
   max-width: 440px;
   width: 100%;
   padding: 18px 20px;
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--brain-surface-strong);
   border: 1px solid var(--brain-border-strong);
   text-align: center;
@@ -640,14 +446,38 @@
   }
 }
 
-@media (max-width: 600px) {
-  .stage {
-    min-height: 320px;
-  }
-  .hintText {
-    display: none;
-  }
-  .legendCard {
-    min-width: 170px;
-  }
+@container surface (width < 660px) {
+  .topBar { inset: 12px 6px auto; }
+  .controlsCluster { gap: 5px; }
+  .controlsCluster > :first-child { flex-basis: 100%; max-width: 325px; }
+  .controlsCluster > :first-child .segmentBtn { flex: 1; }
+  .topLeft, .regionDrawer { top: 94px; }
+  .segmentBtn { padding: 0 7px; font-size: 11px; }
+  .hintText { display: none; }
+  .bottomBar { bottom: 35px; gap: 12px; left: 6px; right: 6px; }
+  .canvasHost { inset: 74px 0 100px; }
+  .dataset { padding: 7px; font-size: 9px; }
+}
+@container surface (width < 586px) {
+  .dataset span:last-child { display: none; }
+  .dataset { justify-content: center; }
+  .topLeft { top: 90px; width: 100%; }
+  .inspectorCard { padding: 7px; max-width: 100%; }
+  .inspectorSub { display: none; }
+  .inspectorActions { position: absolute; top: 0; right: 5px; margin-top: 4px; }
+  .inspectorCardPinned .inspectorTitleRow { max-width: calc(100cqw - 178px); }
+  .inspectorTitle { font-size: 11px; }
+  .regionDrawer { top: 208px; width: calc(100% - 24px); bottom: 10px; }
+}
+@container surface (width < 382px) {
+  .orbitBar .segmentBtn { padding: 0 5px; font-size: 10px; }
+}
+@container surface (height < 560px) {
+  .bottomBar { gap: 10px; bottom: 35px; }
+  .hintText { display: none; }
+}
+@container surface (height < 380px) {
+  .canvasHost { inset: 0; }
+  .dataset { display: none; }
+  .bottomBar { bottom: 8px; flex-direction: row; justify-content: center; }
 }
