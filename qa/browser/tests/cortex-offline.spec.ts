@@ -10,13 +10,17 @@ import {
 } from "./helpers";
 
 const PRESETS = [
-  { id: "landing", order: 1, title: "Landing Hero Hierarchy", key: "1" },
-  { id: "portrait", order: 2, title: "Editorial Portrait Framing", key: "2" },
-  { id: "infographic", order: 3, title: "Quantitative Data Briefing", key: "3" },
-  { id: "interface", order: 4, title: "Studio Control Surface", key: "4" },
+  { id: "landing", order: 1, title: "Pocket Console", key: "1" },
+  { id: "portrait", order: 2, title: "Solo in the Alps", key: "2" },
+  { id: "infographic", order: 3, title: "Inside Saturn", key: "3" },
+  { id: "interface", order: 4, title: "The Tape Test", key: "4" },
 ] as const;
 
 test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/api/cortex/**", route => route.fulfill({ status: 503 }));
+  });
+
   test("cold and warm load timing + all four offline presets", async ({ page }) => {
     const errors = attachErrorCollectors(page, { allowOfflineApiHealth: true });
 
@@ -25,9 +29,9 @@ test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
     const healthPromise = page.waitForResponse((res) =>
       res.url().includes("/api/cortex/health"),
     );
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto("/studio", { waitUntil: "domcontentloaded" });
     await waitForBrainStageReady(page);
-    await expect(page.getByText("SYNTHETIC DEMO · NO NEURAL INFERENCE")).toBeVisible();
+    await expect(page.getByText("SYNTHETIC DEMO · NO BRAIN PREDICTION")).toBeVisible();
     await expect(page.getByText("148 MATCHING REGIONS")).toBeVisible();
     const coldReadyMs = performance.now() - coldStart;
     await healthPromise.catch(() => null);
@@ -51,7 +55,7 @@ test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
     const warmStart = performance.now();
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForBrainStageReady(page);
-    await expect(page.getByText("SYNTHETIC DEMO · NO NEURAL INFERENCE")).toBeVisible();
+    await expect(page.getByText("SYNTHETIC DEMO · NO BRAIN PREDICTION")).toBeVisible();
     const warmReadyMs = performance.now() - warmStart;
 
     const navTimingWarm = await page.evaluate(() => {
@@ -77,7 +81,10 @@ test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
       await waitForBrainStageReady(page);
       const coldSwitchMs = Math.round(performance.now() - t0);
 
-      // Verify stimulus PNGs loaded at full 1200x800 resolution
+      // Verify stimulus PNGs loaded at full 1280x720 resolution
+      await page.getByLabel("Design A and Design B visual stimuli").locator("img").evaluateAll(
+        imgs => Promise.all(imgs.map(img => (img as HTMLImageElement).decode())),
+      );
       const imgSizes = await page
         .getByLabel("Design A and Design B visual stimuli")
         .locator("img")
@@ -94,8 +101,8 @@ test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
       expect(imgSizes.length).toBe(2);
       for (const size of imgSizes) {
         expect(size.complete).toBe(true);
-        expect(size.naturalWidth).toBe(1200);
-        expect(size.naturalHeight).toBe(800);
+        expect(size.naturalWidth).toBe(1280);
+        expect(size.naturalHeight).toBe(720);
       }
 
       // Verify 4 proxy readouts & 148 regions & scientific disclaimer
@@ -106,7 +113,7 @@ test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
       await expect(proxyPanel.getByText("Processing Demand")).toBeVisible();
       await expect(page.getByText("148 MATCHING REGIONS")).toBeVisible();
       await expect(
-        page.getByText(/no measured-human, subcortical, or diagnostic claims/i).first(),
+        page.getByRole("contentinfo").getByText(/no measured-human, subcortical, or diagnostic claims/i),
       ).toBeVisible();
 
       await saveScreenshot(page, `desktop-${preset.id}.png`, true);
@@ -138,16 +145,16 @@ test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
   });
 
   test("failed and superseded preset loads preserve the active comparison", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/studio");
     await waitForBrainStageReady(page);
     const portrait = "**/presets/portrait/comparison.json";
     await page.route(portrait, route => route.fulfill({ status: 503, body: "" }));
     await page.keyboard.press("2");
-    await expect(page.getByRole("main").getByRole("alert")).toContainText("Editorial Portrait Framing");
-    await expect(page.getByRole("heading", { name: "Landing Hero Hierarchy" })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("Solo in the Alps");
+    await expect(page.getByRole("heading", { name: "Pocket Console" })).toBeVisible();
     await page.unroute(portrait);
     await page.getByRole("button", { name: "Retry", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Editorial Portrait Framing" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Solo in the Alps" })).toBeVisible();
 
     let resume!: () => void;
     const hold = new Promise<void>(resolve => { resume = resolve; });
@@ -159,22 +166,22 @@ test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
     await page.keyboard.press("3");
     await delayed;
     await page.keyboard.press("4");
-    await expect(page.getByRole("heading", { name: "Studio Control Surface" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "The Tape Test" })).toBeVisible();
     resume();
     await page.waitForLoadState("networkidle");
-    await expect(page.getByRole("heading", { name: "Studio Control Surface" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "The Tape Test" })).toBeVisible();
   });
 
   test("genuine WebGL content, A/B/Diff modes, hemispheres, and region inspection", async ({
     page,
   }) => {
     const errors = attachErrorCollectors(page, { allowOfflineApiHealth: true });
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto("/studio", { waitUntil: "domcontentloaded" });
     const { stage, canvas } = await waitForBrainStageReady(page);
 
     // Collect WebGL & browser hardware telemetry
     const glInfo = await page.evaluate(() => {
-      const c = document.createElement("canvas");
+      const c = document.querySelector("canvas")!;
       const gl =
         (c.getContext("webgl2") as WebGL2RenderingContext | null) ||
         (c.getContext("webgl") as WebGLRenderingContext | null);
@@ -198,6 +205,9 @@ test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
       };
     });
 
+    expect(glInfo.renderer).toBeTruthy();
+    expect(glInfo.renderer).not.toMatch(/SwiftShader|llvmpipe|WARP|Basic Render Driver/i);
+    if (process.env.CORTEX_EXPECT_GPU) expect(glInfo.renderer).toContain(process.env.CORTEX_EXPECT_GPU);
     expect(glInfo.webglVersion).not.toBeNull();
     expect(glInfo.stageCanvasWidthAttr).toBeGreaterThan(200);
     expect(glInfo.stageCanvasHeightAttr).toBeGreaterThan(200);
@@ -323,18 +333,18 @@ test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
     page,
   }) => {
     const errors = attachErrorCollectors(page, { allowOfflineApiHealth: true });
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto("/studio", { waitUntil: "domcontentloaded" });
     const { stage, canvas } = await waitForBrainStageReady(page);
 
     // 1. Global 1-4 preset keyboard shortcuts
     await page.keyboard.press("2");
-    await expect(page.getByRole("heading", { name: "Editorial Portrait Framing" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Solo in the Alps" })).toBeVisible();
     await page.keyboard.press("3");
-    await expect(page.getByRole("heading", { name: "Quantitative Data Briefing" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Inside Saturn" })).toBeVisible();
     await page.keyboard.press("4");
-    await expect(page.getByRole("heading", { name: "Studio Control Surface" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "The Tape Test" })).toBeVisible();
     await page.keyboard.press("1");
-    await expect(page.getByRole("heading", { name: "Landing Hero Hierarchy" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Pocket Console" })).toBeVisible();
 
     // 2. Stimulus comparison strip modes + Lightbox Escape
     const stimGroup = page.getByRole("group", { name: "Stimulus comparison layout" });
@@ -364,10 +374,10 @@ test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
 
     // 4. Compare Pair modal offline guard + Escape
     await page.getByRole("button", { name: "Compare Pair" }).click();
-    const uploadDialog = page.getByRole("dialog", { name: /Compare Custom Design Pair/ });
+    const uploadDialog = page.getByRole("dialog", { name: /Compare a design pair/ });
     await expect(uploadDialog).toBeVisible();
     await expect(uploadDialog.getByText(/Backend offline|Local API unavailable/i)).toBeVisible();
-    await expect(uploadDialog.getByRole("button", { name: "Run /compare" })).toBeDisabled();
+    await expect(uploadDialog.getByRole("button", { name: "Run comparison" })).toBeDisabled();
     await page.keyboard.press("Escape");
     await expect(uploadDialog).toBeHidden();
 
@@ -385,6 +395,7 @@ test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
     await page.waitForTimeout(480);
 
     // 6. Grounded Q&A quick prompts + custom question (also checks 1-4 don't switch presets while typing)
+    await page.getByRole("button", { name: "Ask CortexLab", exact: true }).click();
     const qaSection = page.getByLabel("Offline-First Grounded Question and Answer");
     await expect(qaSection.getByText("Initial Comparison Summary")).toBeVisible();
     await qaSection.getByRole("button", { name: "Which cortical regions changed most?" }).click();
@@ -401,7 +412,7 @@ test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
       qaSection.getByText(/Compare 1 2 3 4 processing demand and recommendations/),
     ).toBeVisible();
     // Preset must remain on Landing (1) even though digits 2/3/4 were typed inside input
-    await expect(page.getByRole("heading", { name: "Landing Hero Hierarchy" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Pocket Console" })).toBeVisible();
 
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);
@@ -412,10 +423,10 @@ test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
     page,
   }) => {
     const errors = attachErrorCollectors(page, { allowOfflineApiHealth: true });
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto("/studio", { waitUntil: "domcontentloaded" });
     const { stage } = await waitForBrainStageReady(page);
 
-    await expect(page.getByRole("heading", { name: "Landing Hero Hierarchy" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Pocket Console" })).toBeVisible();
     await stage.focus();
     await page.keyboard.press("1");
     await expect(stage.getByText("Design A Normalized")).toBeVisible();
@@ -424,8 +435,8 @@ test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
     await page.keyboard.press("3");
     await expect(stage.getByText("Normalized Difference (A − B)")).toBeVisible();
 
-    // Active studio preset should remain on Landing Hero Hierarchy rather than switching to preset 3
-    await expect(page.getByRole("heading", { name: "Landing Hero Hierarchy" })).toBeVisible();
+    // Active studio preset should remain on Pocket Console rather than switching to preset 3
+    await expect(page.getByRole("heading", { name: "Pocket Console" })).toBeVisible();
 
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);
@@ -435,7 +446,7 @@ test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
   test("reduced motion OS preference and manual toggle", async ({ page }) => {
     const errors = attachErrorCollectors(page, { allowOfflineApiHealth: true });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto("/studio", { waitUntil: "domcontentloaded" });
     const { stage } = await waitForBrainStageReady(page);
 
     const motionBtn = page.getByRole("button", { name: /Motion:/ });
@@ -483,7 +494,7 @@ test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
     const page = await context.newPage();
     const errors = attachErrorCollectors(page, { allowOfflineApiHealth: true });
 
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto("/studio", { waitUntil: "domcontentloaded" });
     const { stage, canvas } = await waitForBrainStageReady(page);
 
     // Check zero horizontal overflow
@@ -509,8 +520,8 @@ test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
     await saveScreenshot(stage, "mobile-brainstage.png");
 
     // Verify preset switching works on mobile
-    await page.getByRole("button", { name: /Studio Control Surface/ }).click();
-    await expect(page.getByRole("heading", { name: "Studio Control Surface" })).toBeVisible();
+    await page.getByRole("button", { name: /The Tape Test/ }).click();
+    await expect(page.getByRole("heading", { name: "The Tape Test" })).toBeVisible();
     await waitForBrainStageReady(page);
 
     updateMetricsStore({
@@ -532,7 +543,7 @@ test.describe("CortexLab Studio Offline Acceptance & Performance", () => {
 
   test("WebGL interactive orbit FPS & frame latency benchmark", async ({ page }) => {
     const errors = attachErrorCollectors(page, { allowOfflineApiHealth: true });
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto("/studio", { waitUntil: "domcontentloaded" });
     const { stage, canvas } = await waitForBrainStageReady(page);
     const box = (await canvas.boundingBox())!;
 

@@ -4,12 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "prepare:combined": "node scripts/prepare-combined.mjs",
-    "test:offline": "npx playwright test --grep-invert \"@online\"",
-    "test:online": "npx playwright test --grep \"@online\"",
-    "test": "npx playwright test"
+    "test:offline": "playwright test --grep-invert \"@online\"",
+    "test:online": "playwright test --grep \"@online\"",
+    "test": "playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "1.64.0"
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.64.0",
+    "lighthouse": "13.9.1"
   }
 }
