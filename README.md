@@ -1,186 +1,259 @@
-<p align="center">
-  <img src="docs/assets/hero.svg" alt="CortexLab — A/B visual design comparison on an interactive 3D fsaverage5 cortex" width="100%" />
+<div align="center">
+
+<img src="docs/assets/hero.svg" alt="CortexLab: local-first YouTube thumbnail comparison studio with a simulated 3D cortical map" width="100%" />
+
+<p>
+  Compare two YouTube thumbnails at feed size, check how well each matches your video title, and explore visual differences on an interactive 3D cerebral cortex.<br />
+  Everything runs locally on your device. Audience testing is still the only way to measure real engagement.
 </p>
 
-<p align="center">
-  <img alt="Next.js 16.2.2" src="https://img.shields.io/badge/Next.js-16.2.2-0d1421?style=flat-square&logo=nextdotjs&logoColor=white" />
-  <img alt="React 19.2.4" src="https://img.shields.io/badge/React-19.2.4-0d1421?style=flat-square&logo=react&logoColor=4bc2b8" />
-  <img alt="Three.js" src="https://img.shields.io/badge/Three.js-0.183.2-0d1421?style=flat-square&logo=threedotjs&logoColor=white" />
-  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-Python%203.12-0d1421?style=flat-square&logo=fastapi&logoColor=4bc2b8" />
-  <img alt="QA" src="https://img.shields.io/badge/QA-Vitest%20%2B%20Playwright-0d1421?style=flat-square&logo=playwright&logoColor=d87a6a" />
-  <img alt="Synthetic Demo" src="https://img.shields.io/badge/Mode-synthetic__demo-1b1c17?style=flat-square&labelColor=1b1c17&color=e2b04a" />
+<p>
+  <img src="https://img.shields.io/badge/YouTube_Thumbnail_Studio-283aff?style=flat-square" alt="YouTube Thumbnail Studio" />
+  <img src="https://img.shields.io/badge/3D_Cortical_Explorer-65cabb?style=flat-square" alt="3D Cortical Explorer" />
+  <img src="https://img.shields.io/badge/Local--First_%26_Private-d9ff4d?style=flat-square" alt="Local-First and Private" />
+  <img src="https://img.shields.io/badge/DirectML_GPU_Ready-283aff?style=flat-square" alt="DirectML GPU Ready" />
+  <img src="https://img.shields.io/badge/Offline_Capable-65cabb?style=flat-square" alt="Offline Capable" />
+  <img src="https://img.shields.io/badge/Synthetic_Demo-f5876c?style=flat-square" alt="Synthetic Demo" />
 </p>
 
-<p align="center">
-  <em>Compare two visual designs side by side, map normalized differences onto a shared pial surface, inspect hemisphere-specific parcels, and ask grounded questions — offline out of the box.</em>
+<p>
+  <a href="#the-studio">Studio</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#core-experiences">Capabilities</a> ·
+  <a href="#interactive-views">Interactive views</a> ·
+  <a href="#example-comparisons">Examples</a> ·
+  <a href="#scientific-boundaries">Boundaries</a> ·
+  <a href="#faq">FAQ</a>
 </p>
 
+</div>
+
+## The studio
+
+Thumbnails look legible at full editor zoom. In a real feed, they shrink to card size beside competing videos, where small text smears, low-contrast subjects blend into the background, and awkward crops cut off key words. CortexLab puts two candidate designs head to head at feed scale, pairs them with an optional video title, breaks down concrete readability signals, and suggests which variant to test first.
+
 <p align="center">
-  <a href="#-quick-start">Quick Start</a> ·
-  <a href="#-architecture">Architecture</a> ·
-  <a href="#-scientific-contract">Contract</a> ·
-  <a href="#-repository-layout">Layout</a> ·
-  <a href="#-verification">Checks</a>
+  <img src="docs/screenshots/studio.png" alt="CortexLab dark-theme studio showing Pocket Console comparison, feed preview, 3D cortical difference map, quality verdict, image measurements, and simulated signals" width="100%" />
 </p>
 
----
+| Landing experience | Title-aware score breakdown |
+| :---: | :---: |
+| <img src="docs/screenshots/home.png" alt="CortexLab desktop landing page featuring an interactive blue point-cloud brain and motion toggle" width="100%" /> | <img src="docs/screenshots/thumbnail-review.png" alt="Score breakdown comparing visual appeal, small-screen clarity, focal hierarchy, contrast, and optional title fit across two uploaded thumbnails" width="100%" /> |
+| Interactive 3D introduction leading directly into the studio with motion preferences honored from the start. | Transparent 0 to 100 breakdown comparing both images side by side, plus optional alignment with the video title. |
 
-> **⚠️ Synthetic Demonstration Notice**
-> Default configuration runs with `MOCK_GPU=true`, `LIVE_GPU_ENABLED=false`, `GENAI_ENABLED=false`, and `CORTEX_DEFINE_MODAL_APP=false`.
-> All four shipped presets carry `provenance: "synthetic_demo"` and use fixed synthetic arrays independent of the displayed artwork. Composite signals (*Focus*, *Reward*, *Emotional Pull*, *Processing Demand*) are illustrative cortical groupings — **no measured-human, subcortical, or diagnostic claims**.
-
----
-
-## ⚡ Quick Start
-
-### 1. Offline Preset Studio (no backend needed)
-Requires **Node 24** and `npm`. Run from the repository root in PowerShell:
-
-```powershell
-cd frontend
-npm ci
-npm run dev -- --hostname 127.0.0.1
-```
-
-Open **http://127.0.0.1:3000**. Preset Mode loads `/brain/mesh.json`, artwork, and comparison JSON directly from local static assets (`landing`, `portrait`, `infographic`, `interface`).
-
-### 2. Optional Local Upload API
-Open a second terminal at the repository root with **Python 3.12**. Accepts paired single-frame JPEG, PNG, or WebP images up to **8 MiB** each (returns deterministic synthetic outputs by default).
-
-```powershell
-py -3.12 -m venv .venv
-.venv/Scripts/python -m pip install -r backend/requirements.txt
-$env:MOCK_GPU='true'
-$env:LIVE_GPU_ENABLED='false'
-$env:GENAI_ENABLED='false'
-$env:CORTEX_DEFINE_MODAL_APP='false'
-.venv/Scripts/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
-```
-
-Interactive OpenAPI docs: **http://127.0.0.1:8000/docs**
-
----
-
-## ◈ Architecture
+## How it works
 
 ```mermaid
 flowchart LR
-  subgraph Input["Inputs"]
-    P["Static Presets\n(landing · portrait · infographic · interface)"]
-    U["Uploaded Pair\n(JPEG / PNG / WebP ≤ 8 MiB)"]
-  end
+  A["Two Thumbnails (+ Optional Title)"] --> B["Feed-Scale Visual & Clarity Checks"]
+  B --> C["Local Simulated Brain Mapping"]
+  C --> D["3D Cortical Map & Grounded Verdict"]
+  D --> E["Exportable Review Report"]
 
-  subgraph Backend["Optional FastAPI CPU Service"]
-    A["Synthetic Adapter\n(default: synthetic_demo)"]
-    L["Optional Live Adapter\n(disabled by default)"]
-    S["Joint Min/Max → A − B\n148 L/R Atlas Means + Proxies"]
-    I["Deterministic / SSE\nGrounded Interpreter"]
-  end
+  classDef entry fill:#111332,stroke:#283aff,stroke-width:2px,color:#f4f6ff;
+  classDef check fill:#141a3d,stroke:#d9ff4d,stroke-width:1.5px,color:#f4f6ff;
+  classDef map fill:#10242c,stroke:#65cabb,stroke-width:1.5px,color:#f4f6ff;
+  classDef out fill:#2a191c,stroke:#f5876c,stroke-width:1.5px,color:#f4f6ff;
 
-  subgraph Client["Static Next.js Studio"]
-    M["fsaverage5 Mesh\n20,484 verts · 40,960 tris"]
-    V["Three.js BrainStage\nOrbit · Pick · L/R · Diff"]
-    Q["Local Grounded Q&A\n& Regional Deltas"]
-  end
-
-  P --> V
-  P --> Q
-  U --> A
-  U -. gated .-> L
-  A --> S
-  L -.-> S
-  S --> I
-  S --> V
-  I --> Q
-  M --> V
+  class A entry;
+  class B check;
+  class C,D map;
+  class E out;
 ```
 
-### API Endpoints (FastAPI)
-Next.js rewrites `/api/cortex/*` → `CORTEX_BACKEND_URL` (default `http://127.0.0.1:8000`).
+1. Stage a pair: select one of four built-in examples or load two single-frame PNG, JPEG, or WebP images (up to 8 MiB, 16 megapixels, and 8,192 pixels on the longest side per image) with an optional video title.
+2. Check readability at feed size: inspect both thumbnails side by side, individually, or with a draggable split wipe while local models score visual appeal, small-screen clarity, focal hierarchy, contrast, and optional title alignment.
+3. Explore differences spatially: orbit the separate 3D cortical simulation across 148 hemisphere parcels, isolate the left or right half, click any region to inspect paired shifts, and ask grounded questions about the active pair.
+4. Capture and export: save the current 3D surface as a PNG image or export the full structured comparison report with scores, measurements, optional title, and provenance tags.
 
-| Method | Endpoint | Purpose |
-| :---: | :--- | :--- |
-| `GET` | `/health` | Reports mock/live flags, AI status, image limit (`8 MiB`), and cache TTL (`3600s`). |
-| `POST` | `/compare` | Multipart `design_a`, `design_b`, `mode` (`synthetic` \| `live`), `consent`, `image_consent`. |
-| `POST` | `/explain` | Structured summary with verdict, top regions, and citations (JSON or SSE with `stream=true`). |
-| `POST` | `/chat` | Grounded Q&A for a cached `comparison_id` (or preset ID). |
-| `POST` | `/explain/stream` · `/chat/stream` | Server-Sent Events streaming variants. |
+## Core experiences
 
----
+| Experience | What it gives you |
+| --- | --- |
+| Feed preview & thumbnail quality review | Side-by-side, individual A/B, and split-wipe previews at feed scale. Clear 0 to 100 scoring with actionable revision notes and automatic abstention ("No clear pick") when the gap is under 4 points or both scores fall below 30. |
+| Interactive 3D cortical surface & A−B heatmap | A 20,484-vertex, 40,960-triangle cerebral cortex split into 74 bilateral region groups (148 left and right parcels). Diverging coral (`−1.0`, Design B) to teal (`+1.0`, Design A) coloring highlights where the synthetic response shifts most. |
+| Simulated signals & grounded explanations | Actual pixel measurements (brightness, contrast, edge density, visual similarity) remain visually and numerically separated from simulated cortical proxies (Visual Focus, Reward Valuation, Emotional Pull, Processing Demand). Local Q&A answers questions using only the active pair. |
+| Local GPU acceleration | Image encoders accelerate on DirectML-capable GPUs with automatic CPU fallback when needed. The lightweight title encoder stays on CPU where short-text inference is faster. No account, API key, or external inference service is required. |
+| Light/dark themes & motion controls | Switch the studio between dark obsidian-navy and daylight surfaces at any time. Both the landing page and the studio follow system reduced-motion settings and expose a manual toggle. |
+| Exportable review reports | Download the full comparison report (scores, measured features, simulated arrays, optional title, and provenance) or save a crisp PNG snapshot of the current cortical angle. |
 
-## ◇ Scientific Contract
+## Interactive views
 
-Canonical types live in [`contracts/comparison.ts`](contracts/comparison.ts) and [`contracts/comparison.schema.json`](contracts/comparison.schema.json) (`schema_version: "1.0"`).
+<details>
+<summary><b>Explore the four cortical views and hemisphere isolation</b></summary>
 
-| Property | Value |
-| :--- | :--- |
-| **Mesh** | `fsaverage5` pial surface (`LH_RH` ordering) |
-| **Vertices / Triangles** | `20,484` vertices (`10,242` L + `10,242` R) · `40,960` triangles |
-| **Atlas Mapping** | `74` bilateral keys → `148` hemisphere-split `L:` / `R:` parcels · `18,715` mapped vertices |
-| **Normalization** | `joint_minmax` across Design A & B (`[0, 1]`; constant pairs map to `0`) |
-| **Difference Polarity** | Always normalized **`A − B`** on a fixed **`[−1, +1]`** coral → slate → teal scale |
-| **Composite Proxies** | `focus`, `reward`, `emotional_pull`, `processing_demand` (illustrative region averages) |
-| **Bounded Caches** | `ComparisonCache` & consented `ImagePairCache` — `32` entries, `3600s` TTL |
+<br />
 
----
+The 3D stage switches between anatomical relief, individual normalized maps for each thumbnail, and the signed A − B difference. Coral indicates Design B is higher on the paired normalized scale; teal indicates Design A is higher.
 
-## ⌘ Repository Layout
+| Anatomy (pial surface relief) | Design A (normalized 0.0 to 1.0) |
+| :---: | :---: |
+| <img src="docs/screenshots/stage-anatomy.png" alt="Neutral pial surface anatomy relief of the 3D cortical mesh" width="100%" /> | <img src="docs/screenshots/stage-design-a.png" alt="Normalized synthetic surface response for Design A rendered on the 3D cortex" width="100%" /> |
+| **Design B (normalized 0.0 to 1.0)** | **Diff A − B (diverging −1.0 to +1.0)** |
+| <img src="docs/screenshots/stage-design-b.png" alt="Normalized synthetic surface response for Design B rendered on the 3D cortex" width="100%" /> | <img src="docs/screenshots/stage-diff.png" alt="Signed A minus B diverging cortical difference map with coral for Design B and teal for Design A" width="100%" /> |
 
-```text
-├── contracts/          # Shared TypeScript & JSON Schema definitions (CompareResponse v1.0)
-├── backend/            # FastAPI server, scientific core, image decode, limits, interpreter, tests
-│   ├── science.py      # Atlas split, joint min/max, regional means, composite proxies
-│   ├── core.py         # Synthetic comparison & preset builders
-│   ├── main.py         # API routes, bounded TTL caches, SSE streaming
-│   ├── interpreter.py  # Deterministic explanations + optional GenAI hook
-│   └── live.py         # Optional Modal video adapter (disabled by default)
-├── frontend/
-│   ├── public/         # Static fsaverage5 mesh, 4 preset pairs, third-party notice
-│   └── src/
-│       ├── components/brain/   # Three.js BrainStage, color ramp, camera presets, picking
-│       ├── components/studio/  # CortexStudio workspace, deltas, readouts, Q&A, modals
-│       └── lib/                # API client, preset loader, local Q&A, schema validation
-├── scripts/            # build_presets.py for regenerating static preset JSONs
-├── qa/browser/         # Playwright E2E suite (desktop + mobile, offline + online)
-└── docs/assets/        # Animated README hero banner
-```
+Isolate either hemisphere to inspect 74 parcels independently, or return to both halves for 148 combined regions.
 
----
+| Left hemisphere (74 regions) | Right hemisphere (74 regions) |
+| :---: | :---: |
+| <img src="docs/screenshots/stage-hemi-left.png" alt="Left hemisphere isolated showing 74 cortical parcels in diff A minus B mode" width="100%" /> | <img src="docs/screenshots/stage-hemi-right.png" alt="Right hemisphere isolated showing 74 cortical parcels in diff A minus B mode" width="100%" /> |
 
-## ✓ Verification
+| Control | Action |
+| --- | --- |
+| Drag / Scroll | Orbit the cortex and zoom in on folds or sulci |
+| Click a region | Select and inspect the same parcel on both the mesh and side list |
+| `1` to `4` (global) | Switch between the four built-in comparison examples |
+| `1` to `3` (stage focused) | Switch between Design A, Design B, and Diff A − B views |
+| Arrow keys / `R` (stage focused) | Fine-rotate the camera or reset to the default oblique view |
+| Camera button | Save the current 3D surface as a PNG image |
 
-```powershell
-# Backend (pytest — includes optional live transport mocks)
-.venv/Scripts/python -m pip install -r backend/requirements.txt -r backend/requirements-live.txt
-.venv/Scripts/python -m pytest backend/tests -q
+</details>
 
-# Regenerate static presets
-.venv/Scripts/python scripts/build_presets.py
+<details>
+<summary><b>How each thumbnail quality score is built</b></summary>
 
-# Frontend (lint, typecheck, Vitest, production build)
-cd frontend
-npm ci
-npm run lint
-npm run typecheck
-npm test
-npm run build
+<br />
 
-# Browser E2E (Playwright Chromium)
-cd ../qa/browser
-npm ci
-npm test
-```
+The recommendation treats its score as a rounded 0 to 100 pre-test hypothesis, not a click probability. A difference below 4 points or two scores below 30 returns **No clear pick** so close variants are tested together rather than over-interpreted.
 
----
+| Signal | Default weight | What it measures |
+| --- | ---: | --- |
+| Visual appeal | 31% | Pretrained linear aesthetic estimate computed from a normalized visual embedding (CLIP ViT-B/32 with LAION head) |
+| Small-screen clarity | 31% | 65% learned technical clarity score blended with 35% retained edge detail at 160 × 90 feed scale |
+| Focal hierarchy | 21% | Concentration of visual detail in the busiest fifth of a 10 × 6 grid, discounted for nearly blank frames |
+| Contrast | 17% | Spread between the 5th and 95th percentile grayscale levels |
+| Title fit (optional) | 35% when supplied | Visual-to-title alignment across the full frame; scales the four visual weights by 0.65 |
 
-## 🔗 References
+Format adjustments apply automatically: a center-fill crop to 16:9 subtracts 24 times the fraction of lost area (rounded, capped at 18 points), and images smaller than 320 × 180 pixels lose 12 more points.
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — System overview & data path
-- [contracts/comparison.ts](contracts/comparison.ts) — Typed `CompareResponse` contract
-- [Third-Party Notices](frontend/public/notices/THIRD_PARTY_NOTICES.md) — FreeSurfer & atlas attribution
+Visual similarity (from SqueezeNet 1.1) and the simulated cortical readouts carry **zero weight** in the thumbnail recommendation. The brain surface is strictly an exploratory spatial companion.
+
+</details>
+
+<details>
+<summary><b>Dark vs. light themes, mobile layouts, and loading states</b></summary>
+
+<br />
+
+| Dark theme | Light theme |
+| :---: | :---: |
+| <img src="docs/screenshots/studio.png" alt="CortexLab studio in dark obsidian-navy theme" width="100%" /> | <img src="docs/screenshots/studio-light.png" alt="CortexLab studio in light daylight theme" width="100%" /> |
+
+On smaller screens, the landing page and 3D stage adapt without dropping view modes, hemisphere toggles, or the diverging legend.
+
+| Mobile landing | Mobile 3D stage |
+| :---: | :---: |
+| <img src="docs/screenshots/home-mobile.png" alt="CortexLab landing page rendered on a mobile viewport" width="68%" /> | <img src="docs/screenshots/mobile-brainstage.png" alt="Interactive 3D cortical diff stage rendered cleanly on a mobile viewport" width="68%" /> |
+
+Local sessions show dedicated progress states while encoders warm up and while the 3D surface refreshes after a new pair arrives.
+
+| Local encoder warmup | Cortical surface refresh |
+| :---: | :---: |
+| <img src="docs/screenshots/model-loading.png" alt="Dialog showing local image and title encoders preparing on device" width="100%" /> | <img src="docs/screenshots/brain-refresh.png" alt="Refresh overlay displayed while the simulated 3D map updates across 148 regions" width="100%" /> |
+
+</details>
+
+<details>
+<summary><b>Grounded Q&amp;A and measured vs. simulated separation</b></summary>
+
+<br />
+
+<p align="center">
+  <img src="docs/screenshots/desktop-online-custom-compare.png" alt="Ask CortexLab panel showing a grounded local explanation summary alongside quick question buttons and the custom comparison 3D map" width="100%" />
+</p>
+
+The right inspector separates three jobs into distinct tabs:
+
+- **Inspector** presents the test recommendation, measured image properties (brightness, contrast, edge density, visual similarity), simulated A − B cortical proxy bars, and the searchable 148-region list.
+- **Analysis** opens the full 0 to 100 component breakdown, optional title fit, and concrete suggestions for what to revise next.
+- **Ask CortexLab** answers follow-up questions using grounded local summaries anchored strictly to the active comparison pair, including its synthetic provenance and normalization limits.
+
+</details>
+
+## Example comparisons
+
+Four built-in examples ship with CortexLab so you can explore every workflow immediately, even offline. Each example is computed deterministically from its own artwork using the default scoring weights.
+
+| Example | Pairing | Score A | Score B | Outcome |
+| --- | --- | ---: | ---: | --- |
+| 01 Pocket Console | Price hook vs. close-up review | 70 | 75 | Test B first |
+| 02 Solo in the Alps | One-word hook vs. timed challenge | 77 | 66 | Test A first |
+| 03 Inside Saturn | Open question vs. direct title | 68 | 69 | No clear pick |
+| 04 The Tape Test | Bold yellow cover vs. waveform detail | 73 | 70 | No clear pick |
+
+<details>
+<summary><b>Browse screenshots of all four example comparisons</b></summary>
+
+<br />
+
+| 01 Pocket Console (Test B first) | 02 Solo in the Alps (Test A first) |
+| :---: | :---: |
+| <img src="docs/screenshots/studio.png" alt="Pocket Console example comparing a price reveal thumbnail against a close-up review" width="100%" /> | <img src="docs/screenshots/desktop-portrait.png" alt="Solo in the Alps example comparing a one-word hook against a timed challenge" width="100%" /> |
+| **03 Inside Saturn (No clear pick)** | **04 The Tape Test (No clear pick)** |
+| <img src="docs/screenshots/desktop-infographic.png" alt="Inside Saturn example comparing a curiosity gap thumbnail against a direct title" width="100%" /> | <img src="docs/screenshots/desktop-interface.png" alt="The Tape Test example comparing a bold yellow cassette cover against waveform detail" width="100%" /> |
+
+</details>
+
+## Scientific boundaries
+
+CortexLab labels every comparison with `synthetic_demo` provenance so design signals never masquerade as neuroscience.
+
+| What CortexLab does | What CortexLab does not claim |
+| --- | --- |
+| Compares two thumbnails at feed size using repeatable visual, contrast, clarity, and optional title checks | Does not predict guaranteed click-through rates, retention, or audience behavior |
+| Projects deterministic image statistics onto an `fsaverage5`-style 3D surface for illustrative spatial exploration | Does not measure human fMRI, EEG, subcortical activity, or clinical brain responses |
+| Splits 74 bilateral anatomical label groups into 148 inspectable left and right parcels | Does not represent validated cognitive localization for emotions, reward, or trust |
+| Normalizes each A/B pair jointly so signed A − B differences stay balanced inside that pair | Does not place unrelated comparison pairs on a shared absolute scale |
+| Runs pretrained visual and text encoders locally with transparent weights and format penalties | Does not run OCR, verify factual claims in thumbnails, or eliminate training-data bias |
+
+Uploaded thumbnails remain in browser tab memory and short-lived local session memory while a comparison runs. Clearing or closing the tab removes local comparison history. External inference and cloud explanation adapters stay disabled by default.
+
+## FAQ
+
+<details>
+<summary><b>Does CortexLab predict which thumbnail will get more clicks?</b></summary>
+
+No. Scores are structured pre-test hypotheses designed to spot legibility, crop, focal, and title-alignment trade-offs before you publish. Real performance depends on your audience, topic competition, traffic source, and whether the video delivers on the thumbnail's promise.
+
+</details>
+
+<details>
+<summary><b>Why do two thumbnails sometimes return "No clear pick"?</b></summary>
+
+When the two composite scores land fewer than 4 points apart, or when both fall below 30, CortexLab abstains rather than amplifying noise into a confident winner. Those pairs are best tested directly with the same video title.
+
+</details>
+
+<details>
+<summary><b>Do my thumbnails leave my device?</b></summary>
+
+No. Image validation, scoring, similarity measurement, and cortical simulation run locally on your machine. CortexLab needs no user account, no API key, and no external cloud inference service.
+
+</details>
+
+<details>
+<summary><b>Does the 3D brain affect the thumbnail recommendation?</b></summary>
+
+No. Both the simulated cortical map and the visual similarity descriptor carry zero weight in thumbnail scoring and ranking. They sit beside the quality review as separate exploratory views.
+
+</details>
+
+<details>
+<summary><b>What image formats and aspect ratios are accepted?</b></summary>
+
+Single-frame PNG, JPEG, and WebP pairs up to 8 MiB, 16 megapixels, and 8,192 pixels on the longest edge per image. Non-16:9 images are accepted and adjusted by the center-fill crop penalty so you can see the effect of feed framing immediately.
+
+</details>
+
+<details>
+<summary><b>What happens without a dedicated GPU or WebGL 2?</b></summary>
+
+Local image encoders run on DirectML-capable GPUs and fall back cleanly to CPU when no compatible GPU provider is present. In the browser, hardware-accelerated WebGL 2 renders the 3D cortical stage; if WebGL is unavailable, the landing page falls back to a static rendering and the studio preserves all numerical measurements and scores.
+
+</details>
 
 ---
 
 <p align="center">
-  <sub><b>CortexLab</b> · Local research &amp; design exploration tool · Local research use only.</sub>
+  <sub>Built for local design exploration. Synthetic demonstration signals only; no measured-human, subcortical, or diagnostic claims. Third-party model and asset notices are bundled with the application.</sub>
 </p>
