@@ -3,57 +3,61 @@
 import { StudioDialog } from "./StudioDialog";
 
 import { Columns2, Expand, SplitSquareHorizontal, X } from "lucide-react";
-import React, { useState } from "react";
-import type { PresetMeta, PreviewMode } from "@/types/comparison";
+import React, { useRef, useState } from "react";
+import styles from "./Studio.module.css";
+import type { PreviewMode } from "@/types/comparison";
 
 interface StimulusCompareStripProps {
+  pick?: "A" | "B" | "TIE";
   imageAUrl: string;
   imageBUrl: string;
   labelA: string;
   labelB: string;
   notesA?: string;
   notesB?: string;
-  preset?: PresetMeta | null;
   activeLightbox: "A" | "B" | null;
   onOpenLightbox: (side: "A" | "B" | null) => void;
 }
 
 export function StimulusCompareStrip({
+  pick,
   imageAUrl,
   imageBUrl,
   labelA,
   labelB,
   notesA,
   notesB,
-  preset,
   activeLightbox,
   onOpenLightbox,
 }: StimulusCompareStripProps) {
   const [mode, setMode] = useState<PreviewMode>("side-by-side");
-  const [wipePercent, setWipePercent] = useState(50);
+  const [wipeSeed, setWipeSeed] = useState(50);
+  const wipeValueRef = useRef(50);
+  const wipeLayerRef = useRef<HTMLDivElement>(null);
+  const wipeTrackRef = useRef<HTMLDivElement>(null);
+  const wipeLabelRef = useRef<HTMLSpanElement>(null);
+
+  const handleWipeChange = (val: number) => {
+    wipeValueRef.current = val;
+    if (wipeLayerRef.current) {
+      wipeLayerRef.current.style.clipPath = `inset(0 ${100 - val}% 0 0)`;
+    }
+    if (wipeTrackRef.current) {
+      wipeTrackRef.current.style.transform = `translate3d(${val}%, 0, 0)`;
+    }
+    if (wipeLabelRef.current) {
+      wipeLabelRef.current.textContent = `${val}%`;
+    }
+  };
 
   return (
     <section
       aria-label="Design A and Design B visual stimuli"
-      className="rounded-xl border border-[#f2efe9]/10 bg-[#111318] p-4"
+      className={styles.stimuli}
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="font-serif text-xl font-normal tracking-tight text-[#f2efe9]">
-            {preset ? preset.title : "Custom Comparison Pair"}
-          </h2>
-          <p className="text-xs text-[#a8a49c]">
-            {preset
-              ? preset.subtitle
-              : "Uploaded Design A and Design B stimulus pair"}
-          </p>
-        </div>
-
-        <div
-          role="group"
-          aria-label="Stimulus comparison layout"
-          className="inline-flex max-w-full flex-wrap items-center rounded-lg border border-[#f2efe9]/12 bg-[#0b0d11] p-0.5 text-xs"
-        >
+      <div className={styles.stimHeader}>
+        <h2 className={styles.eyebrow}>Feed preview</h2>
+        <div role="group" aria-label="Stimulus comparison layout">
           {(
             [
               { id: "side-by-side", label: "Side by Side", icon: Columns2 },
@@ -69,15 +73,16 @@ export function StimulusCompareStrip({
                 key={item.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setMode(item.id)}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors ${
-                  active
-                    ? "bg-[#1c2029] text-[#f2efe9]"
-                    : "text-[#a8a49c] hover:text-[#f2efe9]"
-                }`}
+                onClick={() => {
+                  if (mode === "wipe" && item.id !== "wipe") {
+                    setWipeSeed(wipeValueRef.current);
+                  }
+                  setMode(item.id);
+                }}
+                aria-label={item.label}
+                title={item.label}
               >
-                {Icon && <Icon className="h-3.5 w-3.5" aria-hidden="true" />}
-                <span>{item.label}</span>
+                {Icon ? <Icon size={14} aria-hidden="true" /> : item.label.slice(-1)}
               </button>
             );
           })}
@@ -85,8 +90,9 @@ export function StimulusCompareStrip({
       </div>
 
       {mode === "side-by-side" && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className={styles.pair}>
           <StimulusCard
+            selected={pick === "A"}
             side="A"
             label={labelA}
             notes={notesA}
@@ -94,6 +100,7 @@ export function StimulusCompareStrip({
             onZoom={() => onOpenLightbox("A")}
           />
           <StimulusCard
+            selected={pick === "B"}
             side="B"
             label={labelB}
             notes={notesB}
@@ -105,7 +112,7 @@ export function StimulusCompareStrip({
 
       {mode === "wipe" && (
         <div className="space-y-2.5">
-          <div className="relative aspect-[3/2] w-full overflow-hidden rounded-lg border border-[#f2efe9]/12 bg-[#0a0b0d]">
+          <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-[var(--ink)]/12 bg-[var(--ground)]">
             {/* Design B sits as base layer */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -113,10 +120,11 @@ export function StimulusCompareStrip({
               alt={labelB}
               className="h-full w-full object-contain select-none"
             />
-            {/* Design A clipped on left up to wipePercent */}
+            {/* Design A clipped on left up to wipeSeed / direct DOM drag updates */}
             <div
+              ref={wipeLayerRef}
               className="absolute inset-0 overflow-hidden"
-              style={{ clipPath: `inset(0 ${100 - wipePercent}% 0 0)` }}
+              style={{ clipPath: `inset(0 ${100 - wipeSeed}% 0 0)` }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -127,22 +135,25 @@ export function StimulusCompareStrip({
             </div>
             {/* Divider line */}
             <div
+              ref={wipeTrackRef}
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 w-0.5 bg-[#e2c275] shadow-[0_0_12px_rgba(226,194,117,0.65)]"
-              style={{ left: `${wipePercent}%` }}
-            />
-            <span className="absolute top-2.5 left-2.5 rounded bg-[#0a0b0d]/85 px-2 py-0.5 font-mono text-[11px] text-[#4fd1c5]">
-              A (+)
+              className="pointer-events-none absolute inset-0"
+              style={{ transform: `translate3d(${wipeSeed}%, 0, 0)` }}
+            >
+              <div className="absolute inset-y-0 left-0 w-0.5 bg-[var(--accent)] shadow-[0_0_12px_rgba(226,194,117,0.65)]" />
+            </div>
+            <span className="absolute top-2.5 left-2.5 rounded bg-[var(--ground)]/85 px-2 py-0.5 font-mono text-[11px] text-[var(--positive)]">
+              A
             </span>
-            <span className="absolute top-2.5 right-2.5 rounded bg-[#0a0b0d]/85 px-2 py-0.5 font-mono text-[11px] text-[#f6876c]">
-              B (−)
+            <span className="absolute top-2.5 right-2.5 rounded bg-[var(--ground)]/85 px-2 py-0.5 font-mono text-[11px] text-[var(--negative)]">
+              B
             </span>
           </div>
 
           <div className="flex items-center gap-3">
             <label
               htmlFor="stimulus-wipe-slider"
-              className="font-mono text-[11px] text-[#a8a49c]"
+              className="font-mono text-[11px] text-[var(--muted)]"
             >
               Wipe A/B
             </label>
@@ -151,12 +162,15 @@ export function StimulusCompareStrip({
               type="range"
               min={0}
               max={100}
-              value={wipePercent}
-              onChange={(e) => setWipePercent(Number(e.target.value))}
-              className="h-1.5 flex-1 cursor-pointer accent-[#e2c275]"
+              defaultValue={wipeSeed}
+              onChange={(e) => handleWipeChange(Number(e.target.value))}
+              className="h-1.5 flex-1 cursor-pointer accent-[var(--accent)]"
             />
-            <span className="w-10 text-right font-mono text-[11px] text-[#f2efe9]">
-              {wipePercent}%
+            <span
+              ref={wipeLabelRef}
+              className="w-10 text-right font-mono text-[11px] text-[var(--ink)]"
+            >
+              {wipeSeed}%
             </span>
           </div>
         </div>
@@ -164,6 +178,7 @@ export function StimulusCompareStrip({
 
       {(mode === "focus-a" || mode === "focus-b") && (
         <StimulusCard
+          selected={pick === (mode === "focus-a" ? "A" : "B")}
           side={mode === "focus-a" ? "A" : "B"}
           label={mode === "focus-a" ? labelA : labelB}
           notes={mode === "focus-a" ? notesA : notesB}
@@ -178,27 +193,27 @@ export function StimulusCompareStrip({
           onDismiss={() => onOpenLightbox(null)}
         >
           <div
-            className="relative max-h-[92vh] w-full max-w-5xl overflow-hidden rounded-xl border border-[#f2efe9]/20 bg-[#111318] p-4"
+            className="relative max-h-[92vh] w-full max-w-5xl overflow-hidden rounded-xl border border-[var(--ink)]/20 bg-[var(--paper)] p-4"
           >
             <div className="mb-3 flex items-center justify-between gap-4">
               <div className="flex items-center gap-2">
                 <span
                   className={`rounded px-2 py-0.5 font-mono text-xs font-semibold ${
                     activeLightbox === "A"
-                      ? "bg-[#4fd1c5]/15 text-[#4fd1c5]"
-                      : "bg-[#f6876c]/15 text-[#f6876c]"
+                      ? "bg-[var(--positive)]/15 text-[var(--positive)]"
+                      : "bg-[var(--negative)]/15 text-[var(--negative)]"
                   }`}
                 >
                   Design {activeLightbox}
                 </span>
-                <span className="text-sm font-medium text-[#f2efe9]">
+                <span className="text-sm font-medium text-[var(--ink)]">
                   {activeLightbox === "A" ? labelA : labelB}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => onOpenLightbox(null)}
-                className="inline-flex items-center gap-1 rounded-md border border-[#f2efe9]/15 px-2.5 py-1 text-xs text-[#a8a49c] hover:text-[#f2efe9]"
+                className="inline-flex items-center gap-1 rounded-md border border-[var(--ink)]/15 px-2.5 py-1 text-xs text-[var(--muted)] hover:text-[var(--ink)]"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
                 Close (Esc)
@@ -208,7 +223,7 @@ export function StimulusCompareStrip({
             <img
               src={activeLightbox === "A" ? imageAUrl : imageBUrl}
               alt={activeLightbox === "A" ? labelA : labelB}
-              className="max-h-[76vh] w-full rounded-lg border border-[#f2efe9]/10 bg-[#0a0b0d] object-contain"
+              className="max-h-[76vh] w-full rounded-lg border border-[var(--ink)]/10 bg-[var(--ground)] object-contain"
             />
           </div>
         </StudioDialog>
@@ -218,56 +233,33 @@ export function StimulusCompareStrip({
 }
 
 function StimulusCard({
+  selected,
   side,
   label,
   notes,
   src,
   onZoom,
 }: {
+  selected: boolean;
   side: "A" | "B";
   label: string;
   notes?: string;
   src: string;
   onZoom: () => void;
 }) {
-  const accentText = side === "A" ? "text-[#4fd1c5]" : "text-[#f6876c]";
-  const accentBorder =
-    side === "A" ? "border-[#4fd1c5]/25" : "border-[#f6876c]/25";
-
+  const caption = label.replace(/^Design [AB] — /, "");
   return (
-    <article
-      className={`group min-w-0 overflow-hidden rounded-lg border ${accentBorder} bg-[#0d0f13]`}
-    >
-      <div className="flex items-center justify-between gap-2 border-b border-[#f2efe9]/10 px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className={`shrink-0 whitespace-nowrap font-mono text-xs font-semibold ${accentText}`}>
-            {side === "A" ? "DESIGN A (+)" : "DESIGN B (−)"}
-          </span>
-          <span className="truncate text-xs text-[#a8a49c]">{label}</span>
-        </div>
-        <button
-          type="button"
-          onClick={onZoom}
-          aria-label={`Inspect ${label} full size`}
-          className="inline-flex shrink-0 items-center gap-1 rounded border border-[#f2efe9]/12 px-2 py-0.5 text-[11px] text-[#a8a49c] hover:border-[#e2c275]/50 hover:text-[#f2efe9]"
-        >
-          <Expand className="h-3 w-3" aria-hidden="true" />
-          Zoom
-        </button>
-      </div>
-      <div className="relative aspect-[3/2] w-full bg-[#090a0d]">
+    <article data-winner={selected}>
+      <button type="button" className={styles.preview} onClick={onZoom} aria-label={`Inspect ${side} ${caption} full size`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={src}
-          alt={label}
-          className="h-full w-full object-contain"
-        />
-      </div>
-      {notes && (
-        <p className="border-t border-[#f2efe9]/8 px-3 py-2 text-[11px] leading-relaxed text-[#a8a49c]">
-          {notes}
-        </p>
-      )}
+        <img src={src} alt={label} />
+        <span>
+          <strong style={{ color: side === "A" ? "var(--positive)" : "var(--negative)" }}>{side}</strong>{" "}
+          <span>{caption}</span>
+          <Expand size={13} aria-hidden="true" />
+        </span>
+      </button>
+      {notes && <details><summary>Design notes</summary><p>{notes}</p></details>}
     </article>
   );
 }

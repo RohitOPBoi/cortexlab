@@ -64,10 +64,17 @@ export interface RegionInspection {
   activeValue: number | null;
 }
 
+export interface BrainStageActions {
+  focusRegion: (regionId: string) => void;
+}
+
 export interface BrainStageProps {
+  actions?: React.Ref<BrainStageActions>;
+  selectedRegionId: string | null;
   comparison: CompareResponse;
   className?: string;
   style?: React.CSSProperties;
   initialMode?: ViewMode;
   onRegionSelect?: (regionId: string | null) => void;
+  onFrameReady?: () => void;
 }

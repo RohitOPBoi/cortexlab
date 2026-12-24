@@ -1,151 +1,322 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="CortexLab — Cortical Design Comparison Studio">
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" role="img" aria-labelledby="hero-title hero-desc">
+  <title id="hero-title">CortexLab</title>
+  <desc id="hero-desc">Local-first YouTube thumbnail comparison studio with an interactive 3D cortical map showing normalized A minus B differences.</desc>
+
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#090d14"/>
-      <stop offset="52%" stop-color="#0d1421"/>
-      <stop offset="100%" stop-color="#091318"/>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#07091a"/>
+      <stop offset="50%" stop-color="#101330"/>
+      <stop offset="100%" stop-color="#0a1228"/>
     </linearGradient>
-    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#d87a6a"/>
-      <stop offset="48%" stop-color="#2e3f55"/>
-      <stop offset="100%" stop-color="#4bc2b8"/>
+
+    <linearGradient id="scale-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f5876c"/>
+      <stop offset="48%" stop-color="#2a3159"/>
+      <stop offset="52%" stop-color="#2a3159"/>
+      <stop offset="100%" stop-color="#65cabb"/>
     </linearGradient>
-    <radialGradient id="glowCoral" cx="18%" cy="48%" r="42%">
-      <stop offset="0%" stop-color="#d87a6a" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#d87a6a" stop-opacity="0"/>
+
+    <linearGradient id="accent-bar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#283aff"/>
+      <stop offset="72%" stop-color="#283aff"/>
+      <stop offset="73%" stop-color="#d9ff4d"/>
+      <stop offset="100%" stop-color="#d9ff4d"/>
+    </linearGradient>
+
+    <linearGradient id="shimmer-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f4f6ff" stop-opacity="0"/>
+      <stop offset="48%" stop-color="#d9ff4d" stop-opacity="0.32"/>
+      <stop offset="55%" stop-color="#f4f6ff" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#f4f6ff" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="wave-blue" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#283aff" stop-opacity="0.1"/>
+      <stop offset="35%" stop-color="#283aff" stop-opacity="0.9"/>
+      <stop offset="70%" stop-color="#5c6cff" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#65cabb" stop-opacity="0.35"/>
+    </linearGradient>
+
+    <linearGradient id="wave-teal" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#65cabb" stop-opacity="0"/>
+      <stop offset="16%" stop-color="#65cabb" stop-opacity="0.92"/>
+      <stop offset="86%" stop-color="#65cabb" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#65cabb" stop-opacity="0.15"/>
+    </linearGradient>
+
+    <linearGradient id="wave-coral" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f5876c" stop-opacity="0"/>
+      <stop offset="18%" stop-color="#f5876c" stop-opacity="0.88"/>
+      <stop offset="84%" stop-color="#f5876c" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#f5876c" stop-opacity="0.15"/>
+    </linearGradient>
+
+    <linearGradient id="wave-lime" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#d9ff4d" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#d9ff4d" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#d9ff4d" stop-opacity="0"/>
+    </linearGradient>
+
+    <radialGradient id="glow-blue" cx="76%" cy="38%" r="44%">
+      <stop offset="0%" stop-color="#283aff" stop-opacity="0.3"/>
+      <stop offset="60%" stop-color="#283aff" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#283aff" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="glowTeal" cx="84%" cy="52%" r="42%">
-      <stop offset="0%" stop-color="#4bc2b8" stop-opacity="0.24"/>
-      <stop offset="100%" stop-color="#4bc2b8" stop-opacity="0"/>
+
+    <radialGradient id="glow-teal" cx="84%" cy="68%" r="36%">
+      <stop offset="0%" stop-color="#65cabb" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#65cabb" stop-opacity="0"/>
     </radialGradient>
-    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1d293a" stroke-width="0.6" stroke-opacity="0.5"/>
+
+    <radialGradient id="glow-coral" cx="62%" cy="56%" r="30%">
+      <stop offset="0%" stop-color="#f5876c" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#f5876c" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="glow-lime" cx="12%" cy="20%" r="28%">
+      <stop offset="0%" stop-color="#d9ff4d" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#d9ff4d" stop-opacity="0"/>
+    </radialGradient>
+
+    <pattern id="dot-matrix" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="0.9" fill="#4f5ba8" fill-opacity="0.28"/>
     </pattern>
-    <clipPath id="cardClip">
-      <rect x="0" y="0" width="1200" height="320" rx="18"/>
+
+    <clipPath id="card-clip">
+      <rect x="0" y="0" width="1200" height="340" rx="20"/>
     </clipPath>
+
+    <clipPath id="scale-clip">
+      <rect x="0" y="0" width="430" height="6" rx="3"/>
+    </clipPath>
+
     <style>
-      .serif { font-family: "Newsreader", Georgia, "Times New Roman", serif; }
-      .sans  { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-      .mono  { font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, monospace; }
-      .wave-a {
-        stroke-dasharray: 12 10;
-        animation: flow 9s linear infinite;
+      .display {
+        font-family: "Syne", "Space Grotesk", "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
       }
-      .wave-b {
-        stroke-dasharray: 6 14;
-        animation: flow-rev 13s linear infinite;
+      .body {
+        font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
       }
-      .pulse {
-        animation: breathe 4s ease-in-out infinite;
+      .mono {
+        font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       }
-      .dot-a { animation: floatA 5.5s ease-in-out infinite; }
-      .dot-b { animation: floatB 6.5s ease-in-out infinite; }
-      .scan {
-        animation: scanX 6s ease-in-out infinite;
+      .flow-a {
+        stroke-dasharray: 18 14;
+        animation: dash-forward 8s linear infinite;
       }
-      @keyframes flow {
+      .flow-b {
+        stroke-dasharray: 10 16;
+        animation: dash-backward 11s linear infinite;
+      }
+      .flow-blue {
+        stroke-dasharray: 90 42;
+        animation: dash-forward-slow 14s linear infinite;
+      }
+      .orbit-spin {
+        transform-origin: 215px 132px;
+        animation: rotate-slow 38s linear infinite;
+      }
+      .glow-breathe {
+        animation: breathe 5.5s ease-in-out infinite;
+      }
+      .dot-pulse {
+        animation: pulse-dot 2.8s ease-in-out infinite;
+      }
+      .node-a {
+        animation: float-up 5.2s ease-in-out infinite;
+      }
+      .node-b {
+        animation: float-down 6.4s ease-in-out infinite;
+      }
+      .node-lime {
+        animation: float-up 4.6s ease-in-out infinite reverse;
+      }
+      .ring-expand {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: ring-pop 3.8s ease-out infinite;
+      }
+      .shimmer {
+        animation: sweep-x 5.6s ease-in-out infinite;
+      }
+      @keyframes dash-forward {
         from { stroke-dashoffset: 0; }
-        to   { stroke-dashoffset: -176; }
+        to   { stroke-dashoffset: -192; }
       }
-      @keyframes flow-rev {
+      @keyframes dash-backward {
         from { stroke-dashoffset: 0; }
-        to   { stroke-dashoffset: 160; }
+        to   { stroke-dashoffset: 182; }
+      }
+      @keyframes dash-forward-slow {
+        from { stroke-dashoffset: 0; }
+        to   { stroke-dashoffset: -264; }
+      }
+      @keyframes rotate-slow {
+        from { transform: rotate(0deg); }
+        to   { transform: rotate(360deg); }
       }
       @keyframes breathe {
-        0%, 100% { opacity: 0.55; }
+        0%, 100% { opacity: 0.72; }
         50%      { opacity: 1; }
       }
-      @keyframes floatA {
-        0%, 100% { transform: translateY(0px); }
-        50%      { transform: translateY(-6px); }
+      @keyframes pulse-dot {
+        0%, 100% { opacity: 0.65; }
+        50%      { opacity: 1; }
       }
-      @keyframes floatB {
+      @keyframes float-up {
+        0%, 100% { transform: translateY(0px); }
+        50%      { transform: translateY(-5px); }
+      }
+      @keyframes float-down {
         0%, 100% { transform: translateY(0px); }
         50%      { transform: translateY(5px); }
       }
-      @keyframes scanX {
-        0%, 100% { transform: translateX(0px); opacity: 0.3; }
-        50%      { transform: translateX(210px); opacity: 0.95; }
+      @keyframes ring-pop {
+        0%   { transform: scale(0.8); opacity: 0.75; }
+        100% { transform: scale(2.1); opacity: 0; }
+      }
+      @keyframes sweep-x {
+        0%   { transform: translateX(-160px); opacity: 0; }
+        18%  { opacity: 1; }
+        82%  { opacity: 1; }
+        100% { transform: translateX(460px); opacity: 0; }
       }
       @media (prefers-reduced-motion: reduce) {
-        .wave-a, .wave-b, .pulse, .dot-a, .dot-b, .scan { animation: none !important; }
+        .flow-a, .flow-b, .flow-blue, .orbit-spin,
+        .glow-breathe, .dot-pulse, .node-a, .node-b,
+        .node-lime, .ring-expand, .shimmer {
+          animation: none !important;
+        }
+        .shimmer {
+          opacity: 0;
+        }
       }
     </style>
   </defs>
 
-  <g clip-path="url(#cardClip)">
-    <rect width="1200" height="320" fill="url(#bg)"/>
-    <rect width="1200" height="320" fill="url(#grid)"/>
-    <rect width="1200" height="320" fill="url(#glowCoral)" class="pulse"/>
-    <rect width="1200" height="320" fill="url(#glowTeal)" class="pulse"/>
+  <g clip-path="url(#card-clip)">
+    <!-- Canvas & ambient glows -->
+    <rect width="1200" height="340" fill="url(#bg-grad)"/>
+    <rect width="1200" height="340" fill="url(#dot-matrix)"/>
+    <rect width="1200" height="340" fill="url(#glow-blue)" class="glow-breathe"/>
+    <rect width="1200" height="340" fill="url(#glow-teal)" class="glow-breathe"/>
+    <rect width="1200" height="340" fill="url(#glow-coral)"/>
+    <rect width="1200" height="340" fill="url(#glow-lime)"/>
 
-    <!-- Cortical signal waveforms on right -->
-    <g transform="translate(690, 26)" fill="none" stroke-linecap="round">
-      <path d="M0 135 C70 50, 125 215, 200 130 C270 52, 330 205, 410 118 C450 75, 475 110, 510 132"
-            stroke="#4bc2b8" stroke-opacity="0.35" stroke-width="2"/>
-      <path d="M0 135 C70 50, 125 215, 200 130 C270 52, 330 205, 410 118 C450 75, 475 110, 510 132"
-            stroke="#4bc2b8" stroke-opacity="0.85" stroke-width="2" class="wave-a"/>
+    <!-- Subtle diagonal brand ribbon (far right edge) -->
+    <polygon points="1116,0 1200,0 1200,340 1054,340" fill="#283aff" fill-opacity="0.08"/>
+    <polygon points="1110,0 1116,0 1054,340 1048,340" fill="#d9ff4d" fill-opacity="0.24"/>
 
-      <path d="M0 165 C65 225, 145 78, 225 162 C300 238, 360 92, 435 164 C470 198, 490 172, 510 156"
-            stroke="#d87a6a" stroke-opacity="0.3" stroke-width="1.8"/>
-      <path d="M0 165 C65 225, 145 78, 225 162 C300 238, 360 92, 435 164 C470 198, 490 172, 510 156"
-            stroke="#d87a6a" stroke-opacity="0.85" stroke-width="1.8" class="wave-b"/>
+    <!-- Right-side cortical waveform & hemisphere reticle -->
+    <g transform="translate(708, 34)">
+      <!-- Subtle reticle grid -->
+      <line x1="215" y1="16" x2="215" y2="238" stroke="#303b73" stroke-width="1" stroke-dasharray="3 6" opacity="0.75"/>
+      <line x1="18" y1="132" x2="412" y2="132" stroke="#252e5c" stroke-width="1" stroke-dasharray="2 8" opacity="0.55"/>
 
-      <!-- Hemisphere node ring -->
-      <g opacity="0.72">
-        <ellipse cx="265" cy="144" rx="148" ry="86" stroke="#2d3e54" stroke-width="1.2" stroke-dasharray="4 6"/>
-        <ellipse cx="265" cy="144" rx="96" ry="54" stroke="#364a64" stroke-width="1" opacity="0.65"/>
-        <line x1="265" y1="42" x2="265" y2="246" stroke="#2d3e54" stroke-width="1" stroke-dasharray="3 5"/>
+      <g class="orbit-spin">
+        <ellipse cx="215" cy="132" rx="154" ry="96" fill="none" stroke="#283aff" stroke-opacity="0.32" stroke-width="1.2" stroke-dasharray="6 8"/>
       </g>
+      <ellipse cx="215" cy="132" rx="116" ry="70" fill="none" stroke="#3d4b8c" stroke-opacity="0.38" stroke-width="1"/>
+      <ellipse cx="215" cy="132" rx="76" ry="44" fill="none" stroke="#65cabb" stroke-opacity="0.2" stroke-width="1" stroke-dasharray="3 5"/>
 
-      <!-- Floating nodes -->
-      <g class="dot-a">
-        <circle cx="200" cy="130" r="5" fill="#4bc2b8"/>
-        <circle cx="200" cy="130" r="11" stroke="#4bc2b8" stroke-opacity="0.4" stroke-width="1.2"/>
+      <!-- Hemisphere outlines -->
+      <path d="M 206 54 C 148 54, 102 88, 100 132 C 98 176, 146 210, 206 210 C 208 182, 208 82, 206 54 Z"
+            fill="#283aff" fill-opacity="0.06" stroke="#283aff" stroke-opacity="0.45" stroke-width="1.2"/>
+      <path d="M 224 54 C 282 54, 328 88, 330 132 C 332 176, 284 210, 224 210 C 222 182, 222 82, 224 54 Z"
+            fill="#65cabb" fill-opacity="0.06" stroke="#65cabb" stroke-opacity="0.42" stroke-width="1.2"/>
+
+      <!-- Hemisphere markers -->
+      <text x="148" y="42" fill="#8b97c7" font-size="10" letter-spacing="1.6" text-anchor="middle" opacity="0.65" class="mono">L HEMI</text>
+      <text x="282" y="42" fill="#8b97c7" font-size="10" letter-spacing="1.6" text-anchor="middle" opacity="0.65" class="mono">R HEMI</text>
+
+      <!-- Electric-blue envelope wave -->
+      <path d="M -8 132 C 50 74, 96 190, 152 126 C 202 68, 250 186, 306 118 C 352 62, 392 122, 434 106"
+            fill="none" stroke="url(#wave-blue)" stroke-width="3.2" stroke-linecap="round" opacity="0.32"/>
+      <path d="M -8 132 C 50 74, 96 190, 152 126 C 202 68, 250 186, 306 118 C 352 62, 392 122, 434 106"
+            fill="none" stroke="url(#wave-blue)" stroke-width="2" stroke-linecap="round" class="flow-blue"/>
+
+      <!-- Design A (teal) waveform -->
+      <path d="M -8 148 C 46 66, 108 188, 174 104 C 232 32, 286 196, 354 114 C 388 74, 412 104, 434 118"
+            fill="none" stroke="url(#wave-teal)" stroke-opacity="0.28" stroke-width="2" stroke-linecap="round"/>
+      <path d="M -8 148 C 46 66, 108 188, 174 104 C 232 32, 286 196, 354 114 C 388 74, 412 104, 434 118"
+            fill="none" stroke="url(#wave-teal)" stroke-width="2" stroke-linecap="round" class="flow-a"/>
+
+      <!-- Design B (coral) waveform -->
+      <path d="M -8 118 C 52 192, 118 82, 186 158 C 246 226, 306 72, 368 152 C 398 188, 416 156, 434 146"
+            fill="none" stroke="url(#wave-coral)" stroke-opacity="0.26" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M -8 118 C 52 192, 118 82, 186 158 C 246 226, 306 72, 368 152 C 398 188, 416 156, 434 146"
+            fill="none" stroke="url(#wave-coral)" stroke-width="1.8" stroke-linecap="round" class="flow-b"/>
+
+      <!-- Electric-lime difference ridge accent -->
+      <path d="M 102 132 C 138 92, 168 90, 215 132 C 262 174, 294 170, 328 132"
+            fill="none" stroke="url(#wave-lime)" stroke-width="1.8" stroke-linecap="round"/>
+
+      <!-- Floating cortical signal nodes -->
+      <g class="node-a">
+        <circle cx="174" cy="104" r="7" fill="none" stroke="#65cabb" stroke-width="1.2" class="ring-expand"/>
+        <circle cx="174" cy="104" r="4.8" fill="#65cabb"/>
       </g>
-      <g class="dot-b">
-        <circle cx="330" cy="186" r="4.5" fill="#d87a6a"/>
-        <circle cx="330" cy="186" r="10" stroke="#d87a6a" stroke-opacity="0.4" stroke-width="1.2"/>
+      <g class="node-b">
+        <circle cx="256" cy="176" r="7" fill="none" stroke="#f5876c" stroke-width="1.2" class="ring-expand"/>
+        <circle cx="256" cy="176" r="4.4" fill="#f5876c"/>
       </g>
-      <g class="dot-a">
-        <circle cx="410" cy="118" r="4" fill="#e2b04a"/>
+      <g class="node-lime">
+        <circle cx="306" cy="118" r="6.5" fill="none" stroke="#d9ff4d" stroke-width="1.2" opacity="0.65" class="ring-expand"/>
+        <circle cx="306" cy="118" r="4" fill="#d9ff4d"/>
       </g>
     </g>
 
-    <!-- Top-left status pill -->
-    <g transform="translate(64, 52)">
-      <rect width="268" height="28" rx="14" fill="#1b1c17" stroke="#6f5a2a" stroke-width="1"/>
-      <circle cx="16" cy="14" r="3.5" fill="#e2b04a" class="pulse"/>
-      <text x="29" y="18" fill="#e2b04a" font-size="10.5" letter-spacing="1.4" font-weight="600" class="mono">SYNTHETIC DEMO · LOCAL FIRST</text>
+    <!-- Left-column identity lockup -->
+    <g transform="translate(64, 48)">
+      <!-- Concentric cortical mark (scaled 0.72 of 40x40) -->
+      <g transform="translate(0, 0) scale(0.72)" fill="none" stroke-width="2.9" stroke-linecap="round">
+        <path d="M35.7 11.8C31.4 4.1 22.3 1 14.5 3.7 6.4 6.4 1.4 14.7 2.8 23.1c1.7 9.5 10.5 15.6 20 14.1 5.3-.9 10.5-4.6 12.9-9.2" stroke="#283aff"/>
+        <path d="M38 17.4C30.5 16.8 30.2 7 20.1 7 12.6 7 7 12.7 7 20c0 7.1 5.4 12.9 12.5 13 10.6.3 10.4-9.9 18.5-10.3" stroke="#5b6bff"/>
+        <path d="M30.7 20c-4.4-3.1-4.9-8.6-10.9-8.6a8.6 8.6 0 0 0 0 17.2c6.1 0 6.4-5.3 10.9-8.6Z" stroke="#65cabb"/>
+        <path d="M25 20c-2-2.3-2.7-4.2-5.3-4.2a4.2 4.2 0 0 0 0 8.4c2.6 0 3.3-2 5.3-4.2Z" stroke="#d9ff4d"/>
+      </g>
+
+      <!-- Status pill -->
+      <g transform="translate(42, 1)">
+        <rect width="272" height="27" rx="13.5" fill="#171b3d" stroke="#d9ff4d" stroke-opacity="0.38" stroke-width="1"/>
+        <circle cx="15" cy="13.5" r="3.4" fill="#d9ff4d" class="dot-pulse"/>
+        <text x="28" y="17.5" fill="#d9ff4d" font-size="10.2" letter-spacing="1.45" font-weight="600" class="mono">SYNTHETIC DEMO  ·  LOCAL FIRST</text>
+      </g>
     </g>
 
-    <!-- Main title -->
-    <text x="64" y="150" fill="#f3f6fb" font-size="68" font-weight="500" letter-spacing="-1.5" class="serif">CortexLab</text>
+    <!-- Display title -->
+    <text x="64" y="156" fill="#f4f6ff" font-size="72" font-weight="700" letter-spacing="-2.4" class="display">CortexLab</text>
+
+    <!-- Geometric electric-blue + electric-lime signature bar -->
+    <rect x="66" y="171" width="96" height="4" rx="2" fill="url(#accent-bar)"/>
 
     <!-- Subtitle -->
-    <text x="66" y="188" fill="#9fb0c6" font-size="18.5" font-weight="400" class="sans">
-      A/B visual design comparison on an interactive 3D
-      <tspan fill="#4bc2b8" font-weight="500">fsaverage5</tspan>
-      cortex.
+    <text x="66" y="205" fill="#c7cfe8" font-size="18.5" font-weight="500" class="body">
+      Compare two YouTube thumbnails at feed size.
+    </text>
+    <text x="66" y="231" fill="#8f9bc2" font-size="15.5" font-weight="400" class="body">
+      Review visual clarity scores and explore a simulated 3D cortex.
     </text>
 
-    <!-- Metadata bar -->
-    <g transform="translate(66, 224)">
-      <text x="0" y="0" fill="#6f839c" font-size="11.5" letter-spacing="0.9" class="mono">20,484 VERTICES  ·  148 L/R PARCELS  ·  NORMALIZED A − B  ·  THREE.JS + NEXT.JS + FASTAPI</text>
+    <!-- Diverging A - B scale bar -->
+    <g transform="translate(66, 266)">
+      <rect width="430" height="6" rx="3" fill="#1a1f42"/>
+      <rect width="430" height="6" rx="3" fill="url(#scale-grad)"/>
+      <g clip-path="url(#scale-clip)">
+        <rect x="0" y="0" width="130" height="6" fill="url(#shimmer-grad)" class="shimmer"/>
+      </g>
+      <text x="0" y="25" fill="#f5876c" font-size="10.2" letter-spacing="0.8" font-weight="600" class="mono">&#x2212;1.0  DESIGN B</text>
+      <text x="215" y="25" fill="#8b97c7" font-size="10.2" letter-spacing="0.8" text-anchor="middle" class="mono">0.0</text>
+      <text x="430" y="25" fill="#65cabb" font-size="10.2" letter-spacing="0.8" font-weight="600" text-anchor="end" class="mono">+1.0  DESIGN A</text>
     </g>
 
-    <!-- Animated diverging scale bar -->
-    <g transform="translate(66, 250)">
-      <rect width="410" height="4" rx="2" fill="#1c2738"/>
-      <rect width="410" height="4" rx="2" fill="url(#accent)"/>
-      <rect x="0" y="-2" width="200" height="8" rx="4" fill="#f3f6fb" fill-opacity="0.16" class="scan"/>
-      <text x="0" y="22" fill="#d87a6a" font-size="10" letter-spacing="0.6" class="mono">−1.0 (DESIGN B)</text>
-      <text x="195" y="22" fill="#6f839c" font-size="10" letter-spacing="0.6" text-anchor="middle" class="mono">0.0</text>
-      <text x="410" y="22" fill="#4bc2b8" font-size="10" letter-spacing="0.6" text-anchor="end" class="mono">+1.0 (DESIGN A)</text>
-    </g>
+    <!-- Bottom-right spatial spec line -->
+    <text x="1136" y="291" fill="#7c87b0" font-size="10.2" letter-spacing="1.05" text-anchor="end" class="mono">
+      20,484 VERTICES  ·  148 L/R REGIONS  ·  NORMALIZED A &#x2212; B
+    </text>
 
-    <!-- Outer frame border -->
-    <rect x="1" y="1" width="1198" height="318" rx="17" fill="none" stroke="#223047" stroke-width="1.5"/>
+    <!-- Crisp outer frame -->
+    <rect x="0.75" y="0.75" width="1198.5" height="338.5" rx="19.25" fill="none" stroke="#283164" stroke-width="1.5"/>
   </g>
 </svg>

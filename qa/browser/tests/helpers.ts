@@ -245,6 +245,7 @@ export async function waitForBrainStageReady(page: Page) {
   const canvas = stage.locator("canvas").first();
   await expect(canvas).toBeVisible();
 
+  await expect(page.locator("[data-refreshing=true]")).toHaveCount(0);
   const box = await canvas.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.width).toBeGreaterThan(200);

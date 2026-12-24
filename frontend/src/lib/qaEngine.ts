@@ -1,35 +1,11 @@
 import { formatRegionId } from "@/lib/regions";
 import type { CompareResponse, PresetMeta, Signal } from "@/types/comparison";
 
-export const SIGNAL_META: Record<
-  Signal,
-  { label: string; shortLabel: string; description: string; interpretationHint: string }
-> = {
-  focus: {
-    label: "Visual Focus",
-    shortLabel: "Focus",
-    description: "Attentional capture and dorsal-parietal orientation coherence.",
-    interpretationHint: "Positive A − B indicates stronger focal lock in Design A.",
-  },
-  reward: {
-    label: "Reward Valuation",
-    shortLabel: "Reward",
-    description: "Orbitofrontal and ventromedial aesthetic preference proxy.",
-    interpretationHint: "Positive A − B favors Design A's perceived clarity and value.",
-  },
-  emotional_pull: {
-    label: "Emotional Pull",
-    shortLabel: "Emotional Pull",
-    description: "Insular and cingulate cortical salience engagement.",
-    interpretationHint: "Positive A − B indicates stronger affective resonance in Design A.",
-  },
-  processing_demand: {
-    label: "Processing Demand",
-    shortLabel: "Processing Demand",
-    description: "Dorsolateral prefrontal and early visual load from density/clutter.",
-    interpretationHint:
-      "Negative A − B indicates lower cognitive effort required by Design A.",
-  },
+export const SIGNAL_META: Record<Signal, { label: string }> = {
+  focus: { label: "Visual Focus" },
+  reward: { label: "Reward Valuation" },
+  emotional_pull: { label: "Emotional Pull" },
+  processing_demand: { label: "Processing Demand" },
 };
 
 export function formatSigned(value: number, digits = 3): string {
@@ -70,7 +46,7 @@ export function answerComparisonQuestion(
       Math.abs(difference.composite_deltas[a]),
   );
   const topSignal = signalOrder[0];
-  const topRegions = getTopRegions(comparison, 4);
+  const topRegions = getTopRegions(comparison, design_a.regions.length);
 
   const provenanceNote =
     provenance === "synthetic_demo"
@@ -84,6 +60,33 @@ export function answerComparisonQuestion(
       answer:
         "Ask about the preferred design verdict, any of the four proxy readouts (focus, reward, emotional pull, processing demand), top diverging L:/R: regions, actionable design revisions, or normalization limits.",
       citations: [`comparison_id:${comparison.comparison_id}`],
+    };
+  }
+
+  if (/(bright|contrast|edge density|similarity|image measurements|squeezenet)/.test(q)) {
+    const a = design_a.image_metrics, b = design_b.image_metrics;
+    if (!a || !b) return { answer: "This comparison has no image measurements.", citations: [] };
+    const features = (["brightness", "contrast", "edge_density"] as const).map(key =>
+      `${key.replace("_", " ")} ${(100 * a[key]).toFixed(1)}% vs ${(100 * b[key]).toFixed(1)}%`
+    );
+    const similarity = comparison.visual_similarity;
+    return {
+      answer: `A vs B — ${features.join(", ")}.` + (similarity == null ? "" :
+        ` SqueezeNet visual similarity is ${(similarity * 100).toFixed(1)}%. This describes image content and cannot predict preference.`),
+      citations: ["design_a.image_metrics", "design_b.image_metrics", ...(similarity == null ? [] : ["visual_similarity"])],
+    };
+  }
+
+  const review = comparison.thumbnail_review;
+  if (review && /(revise|recommend|suggest|improve|next step)/.test(q)) {
+    return { answer: review.suggestions.join(" "), citations: ["thumbnail_review.suggestions"] };
+  }
+  if (review && /(winning|winner|better|best|choose|click|which thumbnail|pick|title fit|verdict|prefer)/.test(q)) {
+    const pick = review.pick === "TIE" ? "Test both." : "Test " + review.pick + " first.";
+    return {
+      answer: [pick, "A scored " + review.score_a + "/100 and B scored " + review.score_b + "/100.",
+        review.summary, "Only an audience test can establish which one gets more clicks. The simulated brain map does not contribute to these scores."].join(" "),
+      citations: ["thumbnail_review.metrics", "thumbnail_review.pick"],
     };
   }
 
@@ -119,12 +122,12 @@ export function answerComparisonQuestion(
       .slice(0, 3)
       .map(
         (r) =>
-          `${r.id} (${r.anatomicalName}): ${formatSigned(r.delta)} (${r.delta >= 0 ? "higher in A" : "higher in B"})`,
+          `${r.id} (${r.anatomicalName}): ${formatSigned(r.delta)} (${r.delta === 0 ? "equal" : r.delta > 0 ? "higher in A" : "higher in B"})`,
       )
       .join("; ");
 
     return {
-      answer: `Strongest cortical surface divergences (A − B): ${list}. Positive values indicate higher normalized prediction in Design A; negative values indicate higher prediction in Design B.`,
+      answer: `Strongest cortical surface divergences (A − B): ${list}. Positive values are higher in A and negative values are higher in B. ${provenanceNote}`,
       citations: (filtered.length > 0 ? filtered : topRegions)
         .slice(0, 3)
         .map((r) => `${r.id}=${formatSigned(r.delta)}`),
@@ -156,7 +159,7 @@ export function answerComparisonQuestion(
     const valB = design_b.composite_signals[key];
     const delta = difference.composite_deltas[key];
     return {
-      answer: `${meta.label} (${key}) is ${formatSigned(delta)} on the A − B scale (Design A: ${valA.toFixed(3)}, Design B: ${valB.toFixed(3)}). ${meta.interpretationHint} ${meta.description}`,
+      answer: `${meta.label} (${key}) is ${formatSigned(delta)} on the A − B scale (Design A: ${valA.toFixed(3)}, Design B: ${valB.toFixed(3)}). This label describes a group of regions. It cannot establish a viewer’s response. ${provenanceNote}`,
       citations: [
         `${key}_a:${valA.toFixed(3)}`,
         `${key}_b:${valB.toFixed(3)}`,

@@ -1,5 +1,5 @@
-import { CortexStudio } from "@/components/studio/CortexStudio";
+import { Landing } from "@/components/landing/Landing";
 
 export default function HomePage() {
-  return <CortexStudio />;
+  return <Landing />;
 }

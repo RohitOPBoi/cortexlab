@@ -7,8 +7,9 @@ from threading import Lock
 from time import monotonic
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
+import onnxruntime as ort
 from starlette.concurrency import run_in_threadpool
-from .core import build_comparison, preset, PRESET_COLORS, synthetic_raw
+from .core import build_comparison, preset, PRESETS, compare_images
 from .images import decode_image, MAX_BYTES
 from .limits import RequestLimits
 from .interpreter import format_sse, genai_configured, interpret, offline_interpret, stream_interpret
@@ -74,7 +75,7 @@ def offline_answer(comparison, question):
 def create_app(*, mock_gpu=None, live_enabled=None):
     mock = os.getenv("MOCK_GPU", "true").lower() != "false" if mock_gpu is None else mock_gpu
     enabled = os.getenv("LIVE_GPU_ENABLED", "false").lower() == "true" if live_enabled is None else live_enabled
-    app = FastAPI(title="CortexLab synthetic demonstration", version="1.0")
+    app = FastAPI(title="CortexLab thumbnail studio", version="1.1")
     app.add_middleware(RequestLimits)
     app.state.cache = ComparisonCache()
     app.state.image_cache = ImagePairCache()
@@ -82,16 +83,26 @@ def create_app(*, mock_gpu=None, live_enabled=None):
 
     @app.get("/health")
     def health():
-        return {"status":"ok", "mock_gpu":mock, "live_enabled":enabled,
+        available = ort.get_available_providers()
+        dml = "DmlExecutionProvider" in available
+        return {"status":"ok", "application":"CortexLab", "mock_gpu":mock, "live_enabled":enabled,
+                "local_gpu":{"directml_available":dml,
+                             "provider":"DmlExecutionProvider" if dml else "CPUExecutionProvider",
+                             "available_providers":available},
                 "capabilities":{"synthetic_compare":True, "offline_explanations":True,
                 "streaming_explanations":True, "ai_interpretation":genai_configured(),
                 "live_compare": bool(enabled and not mock), "live_requires_consent":True,
                 "max_image_bytes":MAX_BYTES, "cache_ttl_seconds":3600}}
 
+    @app.post("/warmup")
+    def warmup():
+        from .thumbnails import warmup_models
+        return warmup_models()
+
     @app.post("/compare", response_model=CompareResponse)
     async def compare(design_a: UploadFile = File(...), design_b: UploadFile = File(...),
                       mode: str = Form("synthetic"), consent: bool = Form(False),
-                      image_consent: bool = Form(False)):
+                      image_consent: bool = Form(False), video_title: str = Form("", max_length=200)):
         try:
             if mode not in {"synthetic", "live"}:
                 raise HTTPException(422, "mode must be synthetic or live")
@@ -115,9 +126,7 @@ def create_app(*, mock_gpu=None, live_enabled=None):
                     except Exception as exc:
                         raise HTTPException(503, "Live adapter unavailable or returned invalid predictions") from exc
             else:
-                def synthetic():
-                    return build_comparison(synthetic_raw(a), synthetic_raw(b))
-                result = await run_in_threadpool(synthetic)
+                result = await run_in_threadpool(compare_images, a, b, video_title=video_title.strip())
             app.state.cache.put(result)
             if image_consent:
                 app.state.image_cache.put(result.comparison_id, raw_bytes_a, raw_bytes_b)
@@ -129,7 +138,7 @@ def create_app(*, mock_gpu=None, live_enabled=None):
     def lookup(key):
         result = app.state.cache.get(key)
         if result is None:
-            for name in PRESET_COLORS:
+            for name in PRESETS:
                 if key == f"synthetic-{name}-v1":
                     result = preset(name)
                     app.state.cache.put(result)
@@ -220,4 +229,3 @@ def create_app(*, mock_gpu=None, live_enabled=None):
     return app
 
 app = create_app()
-

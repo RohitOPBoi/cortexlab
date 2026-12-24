@@ -1,15 +1,22 @@
 "use client";
 
 import { StudioDialog } from "./StudioDialog";
+import { ComparisonProgress } from "./ComparisonProgress";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import styles from "./Studio.module.css";
 
-import { RefreshCw, ShieldAlert, Upload, X } from "lucide-react";
-import React, { useEffect, useState } from "react";
+import { RefreshCw, LockKeyhole, Upload, X } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  getApiBaseUrl,
   uploadDesignComparison,
   validateUploadDimensions,
   validateUploadFile,
 } from "@/lib/apiClient";
 import type { BackendHealth, CompareResponse } from "@/types/comparison";
+
+// Let each transition read clearly even when the local model is already resident.
+const dwell = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 interface UploadCompareModalProps {
   open: boolean;
@@ -30,12 +37,30 @@ export function UploadCompareModal({
   onRefreshHealth,
   onComparisonReady,
 }: UploadCompareModalProps) {
+  const active = useRef(true);
+  const requests = useRef({ A: 0, B: 0 });
+  const pending = useRef<AbortController | null>(null);
+  const warmup = useRef<Promise<boolean> | null>(null);
+  const warming = useRef<AbortController | null>(null);
+  const [modelState, setModelState] = useState<"idle" | "loading" | "ready">("idle");
+  const { reducedMotion } = usePrefersReducedMotion();
+  const [preparing, setPreparing] = useState({ A: false, B: false });
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      warming.current?.abort();
+      pending.current?.abort();
+    };
+  }, []);
   const [fileA, setFileA] = useState<File | null>(null);
   const [fileB, setFileB] = useState<File | null>(null);
   const [previewA, setPreviewA] = useState<string | null>(null);
   const [previewB, setPreviewB] = useState<string | null>(null);
   const [liveOptIn, setLiveOptIn] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [title, setTitle] = useState("");
+  const [phase, setPhase] = useState<"model" | "images" | null>(null);
+  const submitting = phase !== null;
   const [error, setError] = useState<string | null>(null);
 
   // Clean up object URLs on unmount or replacement
@@ -53,15 +78,54 @@ export function UploadCompareModal({
 
   if (!open) return null;
 
+  function loadModel() {
+    if (warmup.current) return warmup.current;
+    const controller = new AbortController();
+    warming.current = controller;
+    setModelState("loading");
+    warmup.current = Promise.all([
+      fetch(`${getApiBaseUrl()}/warmup`, {
+        method: "POST",
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]),
+      }).then(async response => response.ok && (await response.json()).ready === true).catch(() => false),
+      dwell(reducedMotion ? 0 : 850),
+    ]).then(([ready]) => {
+      if (!active.current || controller.signal.aborted) return false;
+      setModelState(ready ? "ready" : "idle");
+      if (!ready) {
+        warmup.current = null;
+        setError("Could not load the local model. Check the connection and try again.");
+      }
+      return ready;
+    });
+    return warmup.current;
+  }
+
   async function handleSelectFile(side: "A" | "B", file: File | null) {
     setError(null);
-    if (!file) return;
+    if (!file || submitting) return;
+    const request = ++requests.current[side];
+    setPreparing(prev => ({ ...prev, [side]: false }));
+    if (side === "A") {
+      setFileA(null);
+      setPreviewA(null);
+    } else {
+      setFileB(null);
+      setPreviewB(null);
+    }
     const validationError = validateUploadFile(file, `Design ${side}`);
     if (validationError) {
       setError(validationError);
       return;
     }
-    const dimError = await validateUploadDimensions(file, `Design ${side}`);
+    if (backendHealth.ok) void loadModel();
+    setPreparing(prev => ({ ...prev, [side]: true }));
+    const [dimError] = await Promise.all([
+      validateUploadDimensions(file, `Design ${side}`),
+      dwell(reducedMotion ? 0 : 480),
+    ]);
+    if (!active.current || request !== requests.current[side]) return;
+    setPreparing(prev => ({ ...prev, [side]: false }));
     if (dimError) {
       setError(dimError);
       return;
@@ -78,18 +142,36 @@ export function UploadCompareModal({
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (submitting) return;
     if (!fileA || !fileB) {
       setError("Please choose both Design A and Design B images.");
       return;
     }
-    setSubmitting(true);
+    const controller = new AbortController();
+    pending.current = controller;
+    const { signal } = controller;
     setError(null);
-    const result = await uploadDesignComparison(fileA, fileB, {
-      liveOptIn: backendHealth.live_compare && liveOptIn,
-    });
-    setSubmitting(false);
+    if (modelState !== "ready") {
+      setPhase("model");
+      if (!(await loadModel())) {
+        if (active.current && !signal.aborted) setPhase(null);
+        return;
+      }
+    }
+    if (!active.current || signal.aborted) return;
+    setPhase("images");
+    const [result] = await Promise.all([
+      uploadDesignComparison(fileA, fileB, {
+        liveOptIn: backendHealth.live_compare && liveOptIn,
+        videoTitle: title,
+        signal,
+      }),
+      dwell(reducedMotion ? 0 : 850),
+    ]);
+    if (!active.current || signal.aborted) return;
 
     if (!result.ok) {
+      setPhase(null);
       setError(result.error);
       return;
     }
@@ -101,68 +183,91 @@ export function UploadCompareModal({
     onClose();
   }
 
+  function cancelComparison() {
+    if (modelState === "loading") {
+      warming.current?.abort();
+      warmup.current = null;
+      setModelState("idle");
+    }
+    pending.current?.abort();
+    pending.current = null;
+    setPhase(null);
+  }
+
+  const progress = phase ?? (modelState === "loading" ? "model" : null);
   return (
-    <StudioDialog aria-labelledby="upload-modal-title" onDismiss={onClose}>
+    <StudioDialog aria-labelledby="upload-modal-title" onDismiss={progress ? cancelComparison : onClose}>
       <div
-        className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-xl border border-[#f2efe9]/18 bg-[#111318] p-5 shadow-2xl"
+        className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-xl border border-[var(--ink)]/18 bg-[var(--paper)] p-5 shadow-2xl"
       >
-        <div className="mb-4 flex items-start justify-between gap-4 border-b border-[#f2efe9]/10 pb-3">
+        {progress && <ComparisonProgress
+          phase={progress}
+          onCancel={cancelComparison}
+          detail={progress === "model" ? "Preparing the image and title encoders on this device." :
+            "Checking visual quality at thumbnail size."}
+        />}
+        <div hidden={Boolean(progress)}>
+        <div className="mb-4 flex items-start justify-between gap-4 border-b border-[var(--ink)]/10 pb-3">
           <div>
             <h2
               id="upload-modal-title"
-              className="font-serif text-xl text-[#f2efe9]"
+              className="font-serif text-xl text-[var(--ink)]"
             >
-              Compare Custom Design Pair
+              Compare a design pair
             </h2>
-            <p className="text-xs text-[#a8a49c]">
-              Same-origin /api/cortex/compare workflow (single-frame PNG, JPEG, or WebP; up to 8 MB, 8192 px, 16 MP)
+            <p className="text-xs text-[var(--muted)]">
+              Choose or drop two thumbnails. PNG, JPEG or WebP, up to 8 MiB, 8192 px and 16 MP each.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close upload dialog"
-            className="rounded-md border border-[#f2efe9]/15 p-1.5 text-[#a8a49c] hover:text-[#f2efe9]"
+            className="rounded-md border border-[var(--ink)]/15 p-1.5 text-[var(--muted)] hover:text-[var(--ink)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Backend Status Strip */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#f2efe9]/10 bg-[#0d0f13] px-3 py-2.5 text-xs">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ink)]/10 bg-[var(--well)] px-3 py-2.5 text-xs">
           <div className="flex items-center gap-2">
             <span
               className={`h-2 w-2 rounded-full ${
-                backendHealth.ok ? "bg-[#4fd1c5]" : "bg-[#f6876c]"
+                !backendHealth.ok ? "bg-[var(--negative)]" : modelState === "loading" ? "motion-safe:animate-pulse bg-[var(--accent)]" : "bg-[var(--positive)]"
               }`}
               aria-hidden="true"
             />
-            <span className="text-[#d4d0c7]">{backendHealth.message}</span>
-            <span className="font-mono text-[10px] text-[#706d66]">
-              mock_gpu={String(backendHealth.mock_gpu)} · live_enabled=
-              {String(backendHealth.live_enabled)}
-            </span>
+            <span role="status">{!backendHealth.ok ? "Local API unavailable" :
+              modelState === "ready" ? "Local model ready" : "Ready to compare on this device"}</span>
           </div>
           <button
             type="button"
             onClick={() => void onRefreshHealth()}
-            className="inline-flex items-center gap-1 rounded border border-[#f2efe9]/15 px-2 py-1 font-mono text-[10px] text-[#a8a49c] hover:text-[#f2efe9]"
+            className="inline-flex items-center gap-1 rounded border border-[var(--ink)]/15 px-2 py-1 font-mono text-[10px] text-[var(--muted)] hover:text-[var(--ink)]"
           >
             <RefreshCw className="h-3 w-3" aria-hidden="true" />
-            Recheck /health
+            Check again
           </button>
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+          <label className={styles.videoTitle}>
+            <span>Video title <small>Optional</small></span>
+            <input name="video_title" value={title} onChange={e => setTitle(e.target.value)} maxLength={200}
+              placeholder="Add a title to compare how well each thumbnail fits" />
+          </label>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <UploadDropZone
               side="A"
+              preparing={preparing.A}
               file={fileA}
               previewUrl={previewA}
               onFileChange={(f) => handleSelectFile("A", f)}
             />
             <UploadDropZone
               side="B"
+              preparing={preparing.B}
               file={fileB}
               previewUrl={previewB}
               onFileChange={(f) => handleSelectFile("B", f)}
@@ -170,31 +275,30 @@ export function UploadCompareModal({
           </div>
 
           {/* Non-paid default guard */}
-          <div className="rounded-lg border border-[#f2efe9]/10 bg-[#0d0f13] p-3 text-xs text-[#a8a49c]">
+          <div className="rounded-lg border border-[var(--ink)]/10 bg-[var(--well)] p-3 text-xs text-[var(--muted)]">
             {backendHealth.live_compare ? (
               <label className="flex cursor-pointer items-start gap-2.5">
                 <input
                   type="checkbox"
                   checked={liveOptIn}
                   onChange={(e) => setLiveOptIn(e.target.checked)}
-                  className="mt-0.5 accent-[#e2c275]"
+                  className="mt-0.5 accent-[var(--accent)]"
                 />
                 <span>
-                  <strong className="text-[#f2efe9]">
+                  <strong className="text-[var(--ink)]">
                     Explicitly request live model inference
                   </strong>{" "}
-                  (optional opt-in; unchecked uses deterministic non-paid comparison).
+                  (may transfer images to a remote GPU and incur charges).
                 </span>
               </label>
             ) : (
               <div className="flex items-center gap-2">
-                <ShieldAlert
-                  className="h-4 w-4 shrink-0 text-[#e2c275]"
+                <LockKeyhole
+                  className="h-4 w-4 shrink-0 text-[var(--accent)]"
                   aria-hidden="true"
                 />
                 <span>
-                  Live GPU inference is disabled (MOCK_GPU=true, LIVE_GPU_ENABLED=false).
-                  Uploads use deterministic RGB synthetic comparison with zero paid actions.
+                  Your images stay on this device. The model compares thumbnail quality. The brain map is simulated.
                 </span>
               </div>
             )}
@@ -203,7 +307,7 @@ export function UploadCompareModal({
           {error && (
             <div
               role="alert"
-              className="rounded-lg border border-[#f6876c]/40 bg-[#f6876c]/10 px-3 py-2 text-xs text-[#f6876c]"
+              className="rounded-lg border border-[var(--negative)]/40 bg-[var(--negative)]/10 px-3 py-2 text-xs text-[var(--negative)]"
             >
               {error}
             </div>
@@ -213,20 +317,21 @@ export function UploadCompareModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-[#f2efe9]/15 px-3.5 py-2 text-xs font-medium text-[#a8a49c] hover:text-[#f2efe9]"
+              className="rounded-lg border border-[var(--ink)]/15 px-3.5 py-2 text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!backendHealth.ok || !fileA || !fileB || submitting}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#e2c275] px-4 py-2 text-xs font-semibold text-[#0a0b0d] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--paper)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-              {submitting ? "Comparing…" : "Run /compare"}
+              {submitting ? "Comparing…" : "Run comparison"}
             </button>
           </div>
         </form>
+        </div>
       </div>
     </StudioDialog>
   );
@@ -234,31 +339,41 @@ export function UploadCompareModal({
 
 function UploadDropZone({
   side,
+  preparing,
   file,
   previewUrl,
   onFileChange,
 }: {
   side: "A" | "B";
+  preparing: boolean;
   file: File | null;
   previewUrl: string | null;
   onFileChange: (file: File | null) => void;
 }) {
   const inputId = `upload-design-${side.toLowerCase()}`;
-  const accent = side === "A" ? "text-[#4fd1c5]" : "text-[#f6876c]";
+  const accent = side === "A" ? "text-[var(--positive)]" : "text-[var(--negative)]";
 
   return (
-    <div className="rounded-lg border border-dashed border-[#f2efe9]/20 bg-[#0d0f13] p-3">
+    <div className="rounded-lg border border-dashed border-[var(--ink)]/20 bg-[var(--well)] p-3 focus-within:outline-2 focus-within:outline-[var(--accent)]"
+      onDragOver={event => event.preventDefault()}
+      onDrop={event => {
+        event.preventDefault();
+        onFileChange(event.dataTransfer.files[0] ?? null);
+      }}
+    >
       <label htmlFor={inputId} className="block cursor-pointer">
         <div className="mb-2 flex items-center justify-between">
           <span className={`font-mono text-xs font-semibold ${accent}`}>
-            Design {side} ({side === "A" ? "+" : "−"})
+            Thumbnail {side}
           </span>
-          <span className="font-mono text-[10px] text-[#706d66]">
+          <span className="font-mono text-[10px] text-[var(--muted)]">
             {file ? `${(file.size / 1024).toFixed(0)} KB` : "PNG / JPG / WebP"}
           </span>
         </div>
-        {previewUrl ? (
-          <div className="relative aspect-[3/2] w-full overflow-hidden rounded border border-[#f2efe9]/10 bg-[#090a0d]">
+        {preparing ? (
+          <div role="status" className={styles.preparing}>Preparing thumbnail {side}</div>
+        ) : previewUrl ? (
+          <div className="relative aspect-video w-full overflow-hidden rounded border border-[var(--ink)]/10 bg-[var(--ground)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={previewUrl}
@@ -267,10 +382,10 @@ function UploadDropZone({
             />
           </div>
         ) : (
-          <div className="flex aspect-[3/2] w-full flex-col items-center justify-center rounded border border-[#f2efe9]/8 bg-[#090a0d] text-center">
-            <Upload className="mb-1.5 h-5 w-5 text-[#706d66]" aria-hidden="true" />
-            <span className="text-xs text-[#a8a49c]">
-              Choose Design {side} image
+          <div className="flex aspect-video w-full flex-col items-center justify-center rounded border border-[var(--ink)]/8 bg-[var(--ground)] text-center">
+            <Upload className="mb-1.5 h-5 w-5 text-[var(--muted)]" aria-hidden="true" />
+            <span className="text-xs text-[var(--muted)]">
+              Choose thumbnail {side}
             </span>
           </div>
         )}
@@ -278,7 +393,7 @@ function UploadDropZone({
           id={inputId}
           type="file"
           accept="image/png,image/jpeg,image/webp"
-          onChange={(e) => onFileChange(e.target.files?.[0] ?? null)}
+          onChange={(e) => { onFileChange(e.target.files?.[0] ?? null); e.target.value = ""; }}
           className="sr-only"
         />
       </label>

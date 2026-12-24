@@ -3,6 +3,17 @@
     "Design": {
       "additionalProperties": false,
       "properties": {
+        "image_metrics": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImageMetrics"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "image_reference": {
           "title": "Image Reference",
           "type": "string"
@@ -81,6 +92,36 @@
         "composite_deltas"
       ],
       "title": "Difference",
+      "type": "object"
+    },
+    "ImageMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "brightness": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Brightness",
+          "type": "number"
+        },
+        "contrast": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Contrast",
+          "type": "number"
+        },
+        "edge_density": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Edge Density",
+          "type": "number"
+        }
+      },
+      "required": [
+        "brightness",
+        "contrast",
+        "edge_density"
+      ],
+      "title": "ImageMetrics",
       "type": "object"
     },
     "Interpretation": {
@@ -307,10 +348,121 @@
       ],
       "title": "Signals",
       "type": "object"
+    },
+    "ThumbnailMetric": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "a": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "A",
+          "type": "integer"
+        },
+        "b": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "B",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "label",
+        "a",
+        "b"
+      ],
+      "title": "ThumbnailMetric",
+      "type": "object"
+    },
+    "ThumbnailReview": {
+      "additionalProperties": false,
+      "properties": {
+        "pick": {
+          "enum": [
+            "A",
+            "B",
+            "TIE"
+          ],
+          "title": "Pick",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "video_title": {
+          "default": "",
+          "title": "Video Title",
+          "type": "string"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "suggestions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Suggestions",
+          "type": "array"
+        },
+        "score_a": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Score A",
+          "type": "integer"
+        },
+        "score_b": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Score B",
+          "type": "integer"
+        },
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/ThumbnailMetric"
+          },
+          "title": "Metrics",
+          "type": "array"
+        }
+      },
+      "required": [
+        "pick",
+        "summary",
+        "model",
+        "reasons",
+        "suggestions",
+        "score_a",
+        "score_b",
+        "metrics"
+      ],
+      "title": "ThumbnailReview",
+      "type": "object"
     }
   },
   "additionalProperties": false,
   "properties": {
+    "thumbnail_review": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ThumbnailReview"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "schema_version": {
       "const": "1.0",
       "default": "1.0",
@@ -347,6 +499,20 @@
     },
     "interpretation": {
       "$ref": "#/$defs/Interpretation"
+    },
+    "visual_similarity": {
+      "anyOf": [
+        {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Visual Similarity"
     }
   },
   "required": [

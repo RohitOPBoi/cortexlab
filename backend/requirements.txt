@@ -1,4 +1,4 @@
-# Python 3.12; CPU only. Optional live dependencies are separate.
+# Python 3.12. The local image model uses DirectML on Windows.
 fastapi==0.137.1
 uvicorn==0.49.0
 pydantic==2.13.4
@@ -7,4 +7,8 @@ Pillow==12.2.0
 python-multipart==0.0.32
 httpx==0.28.1
 pytest==8.4.2
+tokenizers==0.21.4
 
+onnxruntime-directml==1.24.4 ; sys_platform == "win32"
+onnxruntime==1.24.4 ; sys_platform != "win32"
+opencv-python-headless==4.12.0.88

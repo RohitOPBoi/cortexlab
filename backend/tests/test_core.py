@@ -8,7 +8,7 @@ from PIL import Image
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from backend.core import (atlas, build_comparison, normalize_pair, preset, PRESET_COLORS,
+from backend.core import (atlas, build_comparison, normalize_pair, preset, PRESETS,
                           regional_means, split_regions, synthetic_raw, ROOT)
 from backend.images import decode_image, MAX_BYTES
 from backend.main import ComparisonCache, create_app
@@ -69,7 +69,7 @@ def test_comparison_polarity_raw_preserved_swap_and_zero():
     with pytest.raises(ValueError):
         build_comparison([0],[0])
 
-@pytest.mark.parametrize("name", PRESET_COLORS)
+@pytest.mark.parametrize("name", PRESETS)
 def test_presets_match_checked_in_fixtures(name):
     result=preset(name)
     path=ROOT / "frontend/public/presets" / name / "comparison.json"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 const QUERY = "(prefers-reduced-motion: reduce)";
 
@@ -24,6 +24,30 @@ function getServerSnapshot(): boolean {
   return false;
 }
 
+const MOTION_KEY = "cortexlab.reduced";
+let tabPreference: boolean | null = null;
+function preference() {
+  try {
+    const saved = sessionStorage.getItem(MOTION_KEY);
+    if (saved !== null) return saved === "true";
+  } catch { /* Storage can be disabled by the browser. */ }
+  return tabPreference;
+}
+
+function subscribePreference(callback: () => void) {
+  window.addEventListener(MOTION_KEY, callback);
+  return () => window.removeEventListener(MOTION_KEY, callback);
+}
+
+function setOverride(value: boolean | null) {
+  tabPreference = value;
+  try {
+    if (value == null) sessionStorage.removeItem(MOTION_KEY);
+    else sessionStorage.setItem(MOTION_KEY, String(value));
+  } catch { /* The in-memory setting still works. */ }
+  window.dispatchEvent(new Event(MOTION_KEY));
+}
+
 export function usePrefersReducedMotion(): {
   systemReduced: boolean;
   reducedMotion: boolean;
@@ -35,7 +59,7 @@ export function usePrefersReducedMotion(): {
     getSnapshot,
     getServerSnapshot,
   );
-  const [override, setOverride] = useState<boolean | null>(null);
+  const override = useSyncExternalStore(subscribePreference, preference, () => null);
 
   return {
     systemReduced,

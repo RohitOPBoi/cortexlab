@@ -125,7 +125,7 @@ export async function validateUploadDimensions(
 export async function uploadDesignComparison(
   designA: File,
   designB: File,
-  options: { liveOptIn?: boolean } = {},
+  options: { liveOptIn?: boolean; signal?: AbortSignal; videoTitle?: string } = {},
 ): Promise<CompareUploadResult> {
   const errA = validateUploadFile(designA, "Design A");
   if (errA) return { ok: false, error: errA };
@@ -141,18 +141,19 @@ export async function uploadDesignComparison(
   const form = new FormData();
   form.append("design_a", designA);
   form.append("design_b", designB);
+  const title = options.videoTitle?.trim();
+  if (title) form.append("video_title", title);
   form.append("mode", useLive ? "live" : "synthetic");
   form.append("consent", useLive ? "true" : "false");
 
-  const controller = new AbortController();
-  // Live adapter manages a 240s budget if explicitly opted in; synthetic stays snappy at 15s.
-  const timeoutMs = useLive ? 250000 : 15000;
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  // Live adapter manages a 240s budget if explicitly opted in.
+  const timeoutMs = useLive ? 250000 : 45000;
+  const timeout = AbortSignal.timeout(timeoutMs);
   try {
     const res = await fetch(`${getApiBaseUrl()}/compare`, {
       method: "POST",
       body: form,
-      signal: controller.signal,
+      signal: options.signal ? AbortSignal.any([timeout, options.signal]) : timeout,
     });
     if (!res.ok) {
       let detail = `HTTP ${res.status}`;
@@ -178,17 +179,15 @@ export async function uploadDesignComparison(
     }
 
     return { ok: true, data: validated.data };
-  } catch (err) {
-    const msg =
-      err instanceof Error && err.name === "AbortError"
+  } catch {
+    if (options.signal?.aborted) return { ok: false, error: "Comparison cancelled." };
+    const msg = timeout.aborted
         ? `Request timed out after ${Math.round(timeoutMs / 1000)}s`
         : "Backend unreachable";
     return {
       ok: false,
       error: `${msg}. Active comparison was preserved.`,
     };
-  } finally {
-    clearTimeout(timer);
   }
 }
 

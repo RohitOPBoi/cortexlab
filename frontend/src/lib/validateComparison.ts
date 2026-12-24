@@ -144,6 +144,13 @@ function validateDesign(
     errors.push(`${path} must be an object.`);
     return { design: null, regionMap: new Map() };
   }
+  if (value.image_metrics != null) {
+    const metrics = value.image_metrics;
+    if (!isRecord(metrics) || ["brightness", "contrast", "edge_density"].some((key) => {
+      const metric = metrics[key];
+      return !isFiniteNumber(metric) || metric < 0 || metric > 1;
+    })) errors.push(`${path}.image_metrics must contain measurements between 0 and 1.`);
+  }
   if (typeof value.image_reference !== "string" || value.image_reference.length === 0) {
     errors.push(`${path}.image_reference must be a non-empty string.`);
   }
@@ -213,6 +220,22 @@ export function validateComparison(
     );
   }
 
+  if (raw.thumbnail_review != null) {
+    const review = raw.thumbnail_review;
+    const score = (n: unknown) => isFiniteNumber(n) && Number.isInteger(n) && n >= 0 && n <= 100;
+    const strings = (v: unknown) => Array.isArray(v) && v.every(item => typeof item === "string");
+    if (!isRecord(review) || !["A", "B", "TIE"].includes(String(review.pick)) ||
+        typeof review.summary !== "string" || typeof review.model !== "string" ||
+        typeof review.video_title !== "string" || !strings(review.reasons) || !strings(review.suggestions) ||
+        !score(review.score_a) || !score(review.score_b) || !Array.isArray(review.metrics) ||
+        !review.metrics.every(m => isRecord(m) && typeof m.label === "string" && score(m.a) && score(m.b))) {
+      errors.push("Invalid thumbnail review.");
+    }
+  }
+  if (raw.visual_similarity != null &&
+      (!isFiniteNumber(raw.visual_similarity) || raw.visual_similarity < 0 || raw.visual_similarity > 1)) {
+    errors.push("visual_similarity must be between 0 and 1.");
+  }
   if (!isRecord(raw.model_info)) {
     errors.push("model_info must be an object.");
   } else {

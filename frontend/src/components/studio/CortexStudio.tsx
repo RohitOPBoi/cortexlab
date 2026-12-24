@@ -1,15 +1,14 @@
 "use client";
 
 import {
-  Activity,
-  BookOpen,
-  Sparkles,
-  Upload,
-  Wifi,
-  WifiOff,
+  Activity, ArrowUpRight, BookOpen, Download, Moon, PanelLeft, Plus, Sun,
 } from "lucide-react";
+import Link from "next/link";
+import styles from "./Studio.module.css";
+import type { BrainStageActions } from "../brain/types";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { BrainStageShell } from "@/components/studio/BrainStageShell";
+import { ComparisonProgress } from "@/components/studio/ComparisonProgress";
 import { GroundedQaPanel } from "@/components/studio/GroundedQaPanel";
 import { InterpretationPanel } from "@/components/studio/InterpretationPanel";
 import { MethodologyModal } from "@/components/studio/MethodologyModal";
@@ -33,8 +32,28 @@ interface CustomSession {
   previewB: string;
 }
 
-export function CortexStudio() {
-  const [selectedPresetId, setSelectedPresetId] = useState<PresetId>("landing");
+export function CortexStudio({ initialPreset = "landing", openUpload = false }: {
+  initialPreset?: PresetId;
+  openUpload?: boolean;
+}) {
+  const [lightTheme, setLightTheme] = useState(false);
+  const [inspector, setInspector] = useState("Inspector");
+  const [collapsed, setCollapsed] = useState(false);
+  const [region, setRegion] = useState<string | null>(null);
+  const surface = useRef<BrainStageActions>(null);
+  const inspectorPane = useRef<HTMLDivElement>(null);
+  const reviewPane = useRef<HTMLElement>(null);
+  const [refresh, setRefresh] = useState<{ phase: "brain" | "preset"; upload?: boolean } | null>(null);
+  const reveal = useRef<number | undefined>(undefined);
+  function selectRegion(id: string | null) {
+    setRegion(id);
+    if (id) {
+      setInspector("Inspector");
+      inspectorPane.current?.scrollTo(0, 0);
+    }
+  }
+  const firstPreset = useRef(initialPreset);
+  const [selectedPresetId, setSelectedPresetId] = useState<PresetId>(initialPreset);
   const [comparison, setComparison] = useState<CompareResponse | null>(null);
   const [customSession, setCustomSession] = useState<CustomSession | null>(null);
   const [loadingPreset, setLoadingPreset] = useState<boolean>(true);
@@ -42,7 +61,7 @@ export function CortexStudio() {
   const [announcement, setAnnouncement] = useState<string>("");
 
   const [lightboxSide, setLightboxSide] = useState<"A" | "B" | null>(null);
-  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(openUpload);
   const [methodologyOpen, setMethodologyOpen] = useState(false);
 
   const [backendHealth, setBackendHealth] = useState<BackendHealth>({
@@ -55,6 +74,21 @@ export function CortexStudio() {
   });
 
   const { reducedMotion, setOverride } = usePrefersReducedMotion();
+  const finishRefresh = useCallback(() => {
+    clearTimeout(reveal.current);
+    reveal.current = window.setTimeout(() => {
+      setRefresh(previous => previous === refresh ? null : previous);
+    }, reducedMotion ? 0 : refresh?.upload ? 850 : 480);
+  }, [reducedMotion, refresh]);
+
+  useEffect(() => () => clearTimeout(reveal.current), []);
+
+  function showReview() {
+    setInspector("Inspector");
+    setRegion(null);
+    inspectorPane.current?.scrollTo(0, 0);
+    reviewPane.current?.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth", block: "start" });
+  }
   const presetCacheRef = useRef<Partial<Record<PresetId, CompareResponse>>>({});
 
   const refreshHealth = useCallback(async () => {
@@ -72,17 +106,40 @@ export function CortexStudio() {
     };
   }, []);
 
-  // Revoke previous custom blob URLs whenever customSession is replaced or unmounted
+  // The last four uploaded pairs live only in memory in this tab.
+  const [history, setHistory] = useState<CustomSession[]>([]);
+  const urls = useRef(new Set<string>());
   useEffect(() => {
-    if (!customSession) return;
-    return () => {
-      URL.revokeObjectURL(customSession.previewA);
-      URL.revokeObjectURL(customSession.previewB);
-    };
-  }, [customSession]);
+    const active = urls.current;
+    return () => active.forEach(url => URL.revokeObjectURL(url));
+  }, []);
+
+  useEffect(() => {
+    const inUse = new Set([...history, customSession].flatMap(pair => pair ? [pair.previewA, pair.previewB] : []));
+    for (const url of urls.current) {
+      if (!inUse.has(url)) {
+        URL.revokeObjectURL(url);
+        urls.current.delete(url);
+      }
+    }
+  }, [history, customSession]);
+
+  function openSession(pair: CustomSession) {
+    pendingRequest.current?.abort();
+    setLoadingPreset(false);
+    setCustomSession(pair);
+    setRefresh({ phase: "brain", upload: true });
+    setRegion(null);
+    setInspector("Inspector");
+    inspectorPane.current?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
+    setCollapsed(false);
+    setLoadError(null);
+    setAnnouncement("Loaded custom uploaded comparison.");
+  }
 
   const pendingRequest = useRef<AbortController | null>(null);
-  const [requestedPresetId, setRequestedPresetId] = useState<PresetId>("landing");
+  const [requestedPresetId, setRequestedPresetId] = useState<PresetId>(initialPreset);
 
   const readPreset = useCallback(async (presetId: PresetId, signal: AbortSignal) => {
     const cached = presetCacheRef.current[presetId];
@@ -98,7 +155,7 @@ export function CortexStudio() {
     return validated.data;
   }, []);
 
-  const fetchPreset = useCallback(async (presetId: PresetId) => {
+  const fetchPreset = useCallback(async (presetId: PresetId, switching = false) => {
     pendingRequest.current?.abort();
     const request = new AbortController();
     pendingRequest.current = request;
@@ -108,9 +165,20 @@ export function CortexStudio() {
       setCustomSession(null);
       setComparison(data);
       setSelectedPresetId(presetId);
+      if (switching) {
+        setRefresh({ phase: "brain" });
+        setRegion(null);
+        setInspector("Inspector");
+        inspectorPane.current?.scrollTo(0, 0);
+      }
+      const path = new URL(window.location.href);
+      path.searchParams.set("preset", presetId);
+      path.searchParams.delete("upload");
+      if (path.href !== window.location.href) window.history.replaceState(null, "", path);
       setAnnouncement(`Loaded ${preset.title} preset.`);
     }).catch((error: unknown) => {
       if (!request.signal.aborted) {
+        setRefresh(null);
         setLoadError(`Could not load ${preset.title}. ${error instanceof Error ? error.message : "Try again."}`);
       }
     }).finally(() => {
@@ -119,7 +187,7 @@ export function CortexStudio() {
   }, [readPreset]);
 
   useEffect(() => {
-    void fetchPreset("landing");
+    void fetchPreset(firstPreset.current);
     return () => pendingRequest.current?.abort();
   }, [fetchPreset]);
 
@@ -127,7 +195,8 @@ export function CortexStudio() {
     setRequestedPresetId(presetId);
     setLoadError(null);
     setLoadingPreset(true);
-    return fetchPreset(presetId);
+    setRefresh({ phase: "preset" });
+    return fetchPreset(presetId, true);
   }, [fetchPreset]);
 
   // Global keyboard shortcuts: 1-4 switch presets
@@ -161,16 +230,16 @@ export function CortexStudio() {
     previewA: string,
     previewB: string,
   ) {
-    pendingRequest.current?.abort();
-    setLoadingPreset(false);
-    setCustomSession({ comparison: nextComparison, previewA, previewB });
-    setComparison(nextComparison);
-    setLoadError(null);
-    setAnnouncement("Loaded custom uploaded comparison.");
+    const pair = { comparison: nextComparison, previewA, previewB };
+    urls.current.add(previewA);
+    urls.current.add(previewB);
+    setHistory(previous => [pair, ...previous].slice(0, 4));
+    openSession(pair);
   }
 
   const activePreset = customSession ? null : getPresetById(selectedPresetId);
   const activeComparison = customSession?.comparison ?? comparison;
+  const review = activeComparison?.thumbnail_review;
   const imageAUrl = customSession
     ? customSession.previewA
     : (activePreset?.assets.design_a ?? "/presets/landing/a.png");
@@ -178,249 +247,218 @@ export function CortexStudio() {
     ? customSession.previewB
     : (activePreset?.assets.design_b ?? "/presets/landing/b.png");
 
+
+  function exportReport() {
+    if (!activeComparison) return;
+    const file = new Blob([JSON.stringify(activeComparison)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = `cortexlab-${activeComparison.comparison_id}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
   return (
-    <div
-      data-reduced-motion={reducedMotion ? "true" : "false"}
-      className="min-h-screen overflow-x-hidden bg-[#0a0b0d] text-[#f2efe9]"
-    >
-      {/* Screen-reader live status region */}
-      <div className="sr-only" aria-live="polite" aria-atomic="true">
-        {announcement}
-      </div>
-
-      {/* Top Studio Header */}
-      <header className="sm:sticky top-0 z-30 border-b border-[#f2efe9]/10 bg-[#0a0b0d]/92 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-baseline gap-3">
-            <h1 className="font-serif text-2xl tracking-tight text-[#f2efe9]">
-              CortexLab
-            </h1>
-            <span className="hidden font-mono text-[11px] tracking-wider text-[#a8a49c] sm:inline">
-              CORTICAL DESIGN COMPARISON STUDIO
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Backend capability pill */}
-            <div
-              title={backendHealth.message}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#f2efe9]/12 bg-[#111318] px-2.5 py-1 font-mono text-[11px] text-[#a8a49c]"
-            >
-              {backendHealth.ok ? (
-                <Wifi className="h-3 w-3 text-[#4fd1c5]" aria-hidden="true" />
-              ) : (
-                <WifiOff className="h-3 w-3 text-[#e2c275]" aria-hidden="true" />
-              )}
-              <span>
-                {backendHealth.ok
-                  ? backendHealth.mock_gpu
-                    ? "API: Mock Ready"
-                    : "API: Live Capable"
-                  : "Offline Presets"}
-              </span>
-            </div>
-
-            {/* Reduced motion toggle */}
-            <button
-              type="button"
-              aria-pressed={reducedMotion}
-              onClick={() => setOverride(!reducedMotion)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#f2efe9]/12 bg-[#111318] px-2.5 py-1.5 text-xs text-[#a8a49c] hover:border-[#f2efe9]/25 hover:text-[#f2efe9]"
-            >
-              <Activity className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{reducedMotion ? "Motion: Reduced" : "Motion: Standard"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMethodologyOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#f2efe9]/12 bg-[#111318] px-3 py-1.5 text-xs font-medium text-[#d4d0c7] hover:border-[#e2c275]/45 hover:text-[#f2efe9]"
-            >
-              <BookOpen className="h-3.5 w-3.5 text-[#e2c275]" aria-hidden="true" />
-              <span>Methodology</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setUploadOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#e2c275] px-3.5 py-1.5 text-xs font-semibold text-[#0a0b0d] hover:opacity-90"
-            >
-              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Compare Pair</span>
-            </button>
-          </div>
+    <div className={styles.studio} data-reduced-motion={reducedMotion} data-light={lightTheme} data-collapsed={collapsed} data-refreshing={Boolean(refresh)}>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
+      <header className={styles.header}>
+        <Link prefetch={false} href="/" className={styles.brand}>
+          <span className={styles.mark} aria-hidden="true" />
+          CortexLab
+        </Link>
+        <span className={styles.sectionName}>Thumbnail studio</span>
+        <div className={styles.headerTools}>
+          <button type="button" title="Methodology" aria-label="Methodology" onClick={() => setMethodologyOpen(true)}>
+            <BookOpen size={16} /><span>Methodology</span>
+          </button>
+          <button type="button" title="Export comparison JSON" aria-label="Export comparison JSON" onClick={exportReport} disabled={!activeComparison}>
+            <Download size={16} /><span>Export</span>
+          </button>
+          <button type="button" title={lightTheme ? "Dark theme" : "Light theme"} aria-label={lightTheme ? "Dark theme" : "Light theme"} onClick={() => setLightTheme(!lightTheme)}>
+            {lightTheme ? <Moon size={16} /> : <Sun size={16} />}
+          </button>
+          <button type="button" className={styles.primary} onClick={() => setUploadOpen(true)}>
+            <Plus size={16} strokeWidth={2.5} /> Compare Pair
+          </button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1520px] space-y-5 px-4 py-5 sm:px-6">
-        {/* Preset Selector Strip */}
-        <nav aria-label="Curated comparison presets">
-          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-            {PRESETS.map((preset) => {
-              const isActive = !customSession && selectedPresetId === preset.id;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  aria-current={isActive ? "page" : undefined}
-                  onClick={() => void loadPreset(preset.id)}
-                  className={`group rounded-xl border p-2.5 sm:p-3.5 text-left transition-colors ${
-                    isActive
-                      ? "border-[#e2c275]/60 bg-[#171a21]"
-                      : "border-[#f2efe9]/10 bg-[#111318] hover:border-[#f2efe9]/25"
-                  }`}
-                >
-                  <div className="mb-1 flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] tracking-wider text-[#e2c275]">
-                      0{preset.order} · {preset.category.toUpperCase()}
-                    </span>
-                    <kbd className="hidden sm:inline rounded border border-[#f2efe9]/15 px-1.5 py-0.5 font-mono text-[10px] text-[#706d66]">
-                      {preset.order}
-                    </kbd>
-                  </div>
-                  <p className="font-serif text-base text-[#f2efe9]">
-                    {preset.title}
-                  </p>
-                  <p className="mt-0.5 hidden sm:line-clamp-1 text-xs text-[#a8a49c]">
-                    {loadingPreset && requestedPresetId === preset.id ? "Loading comparison..." : preset.subtitle}
-                  </p>
+      <main className={styles.workspace}>
+        <aside className={styles.library} aria-label="Experiment library">
+          <nav aria-label="Curated comparison presets">
+            <h2 className={styles.eyebrow}>Examples</h2>
+            {PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                aria-current={!customSession && selectedPresetId === preset.id ? "page" : undefined}
+                aria-busy={loadingPreset && requestedPresetId === preset.id}
+                onClick={() => void loadPreset(preset.id)}
+              >
+                <kbd>0{preset.order}</kbd>{preset.title}
+              </button>
+            ))}
+          </nav>
+          {history.length > 0 && (
+            <details className={styles.recent}>
+              <summary>Recent pairs · This tab ({history.length})</summary>
+              {history.map((pair, i) => (
+                <button type="button" key={pair.previewA} onClick={() => openSession(pair)}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img alt="" width={40} height={24} src={pair.previewA} />
+                  Pair {history.length - i}
                 </button>
-              );
-            })}
-          </div>
-        </nav>
-
-        {/* Custom Session Banner */}
-        {customSession && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#4fd1c5]/30 bg-[#4fd1c5]/[0.06] px-4 py-2.5 text-xs">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-[#4fd1c5]" aria-hidden="true" />
-              <span>
-                Viewing custom comparison{" "}
-                <code className="font-mono text-[#4fd1c5]">
-                  {customSession.comparison.comparison_id}
-                </code>
-              </span>
+              ))}
+              <button type="button" onClick={() => setHistory([])}>Clear history</button>
+            </details>
+          )}
+          {customSession && (
+            <div className={styles.custom}>
+              <p>Viewing custom comparison {customSession.comparison.comparison_id}</p>
+              <button type="button" onClick={() => void loadPreset(selectedPresetId)}>Return to Preset 0{getPresetById(selectedPresetId).order}</button>
             </div>
+          )}
+          <StimulusCompareStrip
+            pick={review?.pick}
+            imageAUrl={imageAUrl}
+            imageBUrl={imageBUrl}
+            labelA={activePreset?.design_a_label ?? "Uploaded Design A"}
+            labelB={activePreset?.design_b_label ?? "Uploaded Design B"}
+            notesA={activePreset?.design_a_notes}
+            notesB={activePreset?.design_b_notes}
+            activeLightbox={lightboxSide}
+            onOpenLightbox={setLightboxSide}
+          />
+        </aside>
+
+        <section className={styles.center} aria-label="Comparison workspace">
+          <div className={styles.titleRow}>
             <button
-              type="button"
-              onClick={() => void loadPreset(selectedPresetId)}
-              className="rounded-md border border-[#f2efe9]/20 bg-[#111318] px-2.5 py-1 text-xs text-[#f2efe9] hover:border-[#e2c275]/50"
-            >
-              Return to Preset 0{getPresetById(selectedPresetId).order}
-            </button>
+              type="button" title="Toggle experiment library" aria-label="Toggle experiment library"
+              aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}
+            ><PanelLeft size={18} /></button>
+            <div>
+              <h1>{activePreset?.title ?? "Custom Comparison Pair"}</h1>
+              <p title={review?.video_title || undefined}>{activePreset?.subtitle ?? (review?.video_title || "Your thumbnails at feed size")}</p>
+            </div>
+            {review && <button className={styles.mobilePick} type="button" onClick={showReview}>
+              {review.pick === "TIE" ? "No clear pick" : `Test ${review.pick} first`} <ArrowUpRight size={15} />
+            </button>}
           </div>
-        )}
+          {loadError && (
+            <div className={styles.error} role="alert">
+              <span>{loadError}</span>
+              <button type="button" onClick={() => void loadPreset(requestedPresetId)}>Retry</button>
+            </div>
+          )}
+          <BrainStageShell
+            comparison={activeComparison}
+            loading={loadingPreset}
+            selectedRegionId={region}
+            onRegionSelect={selectRegion}
+            actions={surface}
+            onFrameReady={refresh?.phase === "brain" ? finishRefresh : undefined}
+          />
+        </section>
 
-        {/* Non-destructive error banner */}
-        {loadError && (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f6876c]/40 bg-[#f6876c]/10 px-4 py-2.5 text-xs text-[#f6876c]"
-          >
-            <span>{loadError}</span>
-            <button
-              type="button"
-              onClick={() => void loadPreset(requestedPresetId)}
-              className="rounded border border-[#f6876c]/40 px-2.5 py-1 font-medium hover:bg-[#f6876c]/15"
-            >
-              Retry
-            </button>
+        <aside className={styles.inspector} aria-label="Thumbnail and cortical data" ref={reviewPane}>
+          <div className={styles.tabs} role="group" aria-label="Analysis panels">
+            {["Inspector", "Analysis", "Ask CortexLab"].map(name => (
+              <button type="button" key={name} aria-pressed={inspector === name}
+                onClick={() => { setInspector(name); inspectorPane.current?.scrollTo(0, 0); }}>
+                {name}
+              </button>
+            ))}
           </div>
-        )}
-
-        {/* Primary Split Studio Workspace */}
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-          {/* Left / Center Stage */}
-          <div className="min-w-0 space-y-5 xl:col-span-7">
-            <BrainStageShell
-              comparison={activeComparison}
-              loading={loadingPreset}
-              errorMessage={loadError}
-              onRetry={() => void loadPreset(requestedPresetId)}
-            />
-
-            <StimulusCompareStrip
-              imageAUrl={imageAUrl}
-              imageBUrl={imageBUrl}
-              labelA={activePreset?.design_a_label ?? "Uploaded Design A"}
-              labelB={activePreset?.design_b_label ?? "Uploaded Design B"}
-              notesA={activePreset?.design_a_notes}
-              notesB={activePreset?.design_b_notes}
-              preset={activePreset}
-              activeLightbox={lightboxSide}
-              onOpenLightbox={setLightboxSide}
-            />
-
-            {activePreset && (
-              <div className="rounded-xl border border-[#f2efe9]/10 bg-[#111318] p-4 text-xs leading-relaxed text-[#a8a49c]">
-                <span className="font-mono text-[10px] tracking-wider text-[#e2c275] uppercase">
-                  Research Hypothesis ·{" "}
-                </span>
-                <span>{activePreset.hypothesis_focus}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Right Analytical & Interpretation Rail */}
-          <div className="min-w-0 space-y-5 xl:col-span-5">
-            {activeComparison ? (
+          <div className={styles.contents} ref={inspectorPane} tabIndex={0} role="region" aria-label={inspector}>
+            {activeComparison && (
               <>
-                <InterpretationPanel comparison={activeComparison} />
-                <ProxyReadoutsPanel comparison={activeComparison} />
-                <RegionalDeltasPanel comparison={activeComparison} />
-                <GroundedQaPanel
-                  key={activeComparison.comparison_id}
-                  comparison={activeComparison}
-                  preset={activePreset}
-                  backendHealth={backendHealth}
-                  canUseBackendForCurrent={
-                    backendHealth.ok &&
-                    (Boolean(customSession) ||
-                      activeComparison.comparison_id.startsWith("synthetic-"))
-                  }
-                  onStatusAnnouncement={setAnnouncement}
-                />
+                <div hidden={inspector !== "Inspector"} data-selection={region !== null}>
+                  {review && <section key={activeComparison.comparison_id} className={styles.review} aria-label="Thumbnail recommendation">
+                    <h2 className={styles.eyebrow}>Thumbnail quality <span>Out of 100</span></h2>
+                    <h3>{review.pick === "TIE" ? "No clear pick" : <>Test <em>{review.pick}</em> first</>}</h3>
+                    <p>{review.summary}</p>
+                    <div className={styles.scores}>
+                      {(["A", "B"] as const).map(side => {
+                        const score = side === "A" ? review.score_a : review.score_b;
+                        return <div key={side} data-winner={review.pick === side}>
+                          <span>{side}</span><div><i style={{width: `${score}%`}} /></div>
+                          <strong>{score}</strong>
+                        </div>;
+                      })}
+                    </div>
+                    <p>Use these scores to choose a test. Actual clicks depend on your viewers.</p>
+                    <button type="button" onClick={() => { setInspector("Analysis"); inspectorPane.current?.scrollTo(0, 0); }}>
+                      See breakdown <ArrowUpRight size={15} />
+                    </button>
+                  </section>}
+                  <ProxyReadoutsPanel comparison={activeComparison} />
+                  <RegionalDeltasPanel
+                    comparison={activeComparison}
+                    selectedId={region}
+                    onSelect={id => {
+                      selectRegion(id);
+                      if (id) surface.current?.focusRegion(id);
+                    }}
+                  />
+                </div>
+                <div hidden={inspector !== "Analysis"}>
+                  <InterpretationPanel comparison={activeComparison} />
+                  {activePreset && (
+                    <div className={styles.note}>
+                      <h3>Study hypothesis</h3>
+                      <p>{activePreset.hypothesis_focus}</p>
+                    </div>
+                  )}
+                </div>
+                <div hidden={inspector !== "Ask CortexLab"}>
+                  <GroundedQaPanel
+                    key={activeComparison.comparison_id}
+                    comparison={activeComparison}
+                    preset={activePreset}
+                    backendHealth={backendHealth}
+                    canUseBackendForCurrent={backendHealth.ok && (Boolean(customSession) || activeComparison.comparison_id.startsWith("synthetic-"))}
+                    onStatusAnnouncement={setAnnouncement}
+                  />
+                </div>
               </>
-            ) : (
-              <div className="rounded-xl border border-[#f2efe9]/10 bg-[#111318] p-6 text-center text-xs text-[#a8a49c]">
-                {loadingPreset
-                  ? "Validating comparison payload…"
-                  : "Analytical readouts will appear once a valid comparison payload is loaded."}
-              </div>
             )}
           </div>
-        </div>
+        </aside>
       </main>
 
-      <UploadCompareModal
-        open={uploadOpen}
-        onClose={() => setUploadOpen(false)}
-        backendHealth={backendHealth}
-        onRefreshHealth={refreshHealth}
-        onComparisonReady={handleCustomComparisonReady}
-      />
-
-      <MethodologyModal
-        open={methodologyOpen}
-        onClose={() => setMethodologyOpen(false)}
-      />
-
-      <footer className="mt-8 border-t border-[#f2efe9]/10 bg-[#0a0b0d] px-4 py-5 sm:px-6">
-        <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-3 font-mono text-[11px] text-[#706d66]">
-          <span>
-            CortexLab · fsaverage5 cortical pial surface · Synthetic &amp; hypothesis readouts only (no measured-human, subcortical, or diagnostic claims)
-          </span>
-          <a
-            href="/notices/THIRD_PARTY_NOTICES.md"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-[#a8a49c] underline underline-offset-4 hover:text-[#e2c275]"
-          >
-            Third-Party Notices
-          </a>
-        </div>
+      <footer className={styles.footer}>
+        <span title={backendHealth.message} data-connected={backendHealth.ok}>
+          {backendHealth.ok ? backendHealth.mock_gpu ? "Local model" : "Model enabled" : "Offline Presets"}
+        </span>
+        <span>No measured-human, subcortical, or diagnostic claims</span>
+        <button type="button" aria-pressed={reducedMotion} onClick={() => setOverride(!reducedMotion)}>
+          <Activity size={13} />{reducedMotion ? "Motion: Reduced" : "Motion: Standard"}
+        </button>
+        <a href="/notices/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">Notices</a>
       </footer>
+
+      {refresh && (
+        <div className={styles.refresh}>
+          <ComparisonProgress phase={refresh.phase}
+            detail={refresh.phase === "preset" ? getPresetById(requestedPresetId).title :
+              "Updating the simulated view across 148 regions."}
+            onCancel={refresh.phase === "preset" ? () => {
+              pendingRequest.current?.abort();
+              setLoadingPreset(false);
+              setRefresh(null);
+            } : () => setRefresh(null)}
+          />
+        </div>
+      )}
+
+      {uploadOpen && (
+        <UploadCompareModal
+          open onClose={() => setUploadOpen(false)}
+          backendHealth={backendHealth} onRefreshHealth={refreshHealth} onComparisonReady={handleCustomComparisonReady}
+        />
+      )}
+      <MethodologyModal open={methodologyOpen} onClose={() => setMethodologyOpen(false)} />
     </div>
   );
 }

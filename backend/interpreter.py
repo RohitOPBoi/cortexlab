@@ -15,6 +15,7 @@ from typing import Any, Iterator
 from .neuro_knowledge import CITATIONS, SIGNAL_KNOWLEDGE, relevant_knowledge
 
 INTENTS: tuple[str, ...] = (
+    "image_measurements",
     "verdict_and_preference",
     "normalization_and_scale",
     "regional_anatomy",
@@ -28,13 +29,14 @@ NET_VERDICT_THRESHOLD = 0.04
 DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
 
 _INTENT_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("image_measurements", ("bright", "contrast", "edge density", "similarity", "image measurements", "squeezenet")),
     ("normalization_and_scale", (
         "normaliz", "scale", "delta", "difference", "minus", "polarity",
         "range", "-1", "+1", "joint", "minmax", "min/max",
     )),
     ("verdict_and_preference", (
         "prefer", "winner", "better", "trust", "choose", "verdict", "which design",
-        "win", "best",
+        "win", "best", "which thumbnail", "click", "title fit", "pick",
     )),
     ("methodology_and_limitations", (
         "limit", "caveat", "valid", "accurate", "human", "subcortical",
@@ -88,7 +90,7 @@ def _create_genai_client():
 
 
 def classify_intent(question: str) -> str:
-    """Classify a follow-up question into one of the six intents or 'overview'."""
+    """Classify a follow-up question into one of the supported intents or 'overview'."""
     q = (question or "").strip().lower()
     if not q or q == "explain this comparison":
         return "overview"
@@ -233,7 +235,26 @@ def offline_interpret(comparison, question: str = "Explain this comparison") -> 
     deltas = comparison.difference.composite_deltas.model_dump()
     norm_params = comparison.normalization.parameters
 
-    if intent == "verdict_and_preference":
+    review = comparison.thumbnail_review
+    if review and intent == "verdict_and_preference":
+        pick = "Test both." if review.pick == "TIE" else f"Test {review.pick} first."
+        answer = (f"{pick} A scored {review.score_a}/100 and B scored {review.score_b}/100. "
+                  f"{review.summary} No winner is established without audience results. "
+                  "The simulated brain map does not contribute to the scores.")
+    elif review and intent == "design_recommendations":
+        answer = "Treat each change as a hypothesis. " + " ".join(review.suggestions)
+    elif intent == "image_measurements":
+        a, b = comparison.design_a.image_metrics, comparison.design_b.image_metrics
+        if a and b:
+            entries = [f"{key.replace('_', ' ')} {value:.1%} vs {getattr(b, key):.1%}"
+                       for key, value in a.model_dump().items()]
+            answer = "A vs B — " + ", ".join(entries) + "."
+            if comparison.visual_similarity is not None:
+                answer += (f" SqueezeNet visual similarity is {comparison.visual_similarity:.1%}."
+                           " This describes image content and cannot predict preference.")
+        else:
+            answer = "This comparison has no image measurements."
+    elif intent == "verdict_and_preference":
         answer = (
             f"No winner is established. These cortical proxies cannot establish preference, trust, "
             f"or real-world design performance. {verdict['summary']} "

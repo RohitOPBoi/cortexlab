@@ -21,7 +21,7 @@ class RequestLimits:
         if self.parallel.locked() or (len(self.recent) == self.recent.maxlen and now - self.recent[0] < 60):
             return await JSONResponse({"detail": "Request limit reached"}, status_code=429)(scope, receive, send)
         self.recent.append(now)
-        cap = 2 * MAX_BYTES + 65536 if scope["path"] == "/compare" else 65536
+        cap = 2 * MAX_BYTES + 65536 if scope["path"] == scope.get("root_path", "") + "/compare" else 65536
         async with self.parallel:
             # Apply the cap before multipart parsing, including chunked requests.
             body = bytearray()

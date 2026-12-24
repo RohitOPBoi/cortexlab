@@ -1,65 +1,42 @@
-import os from "node:os";
 import path from "node:path";
-import { defineConfig, devices } from "@playwright/test";
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "@playwright/test";
 
-const frontendPort = Number(process.env.CORTEX_FRONTEND_PORT || 13100);
-const combinedDir = path.resolve(
-  process.env.CORTEX_COMBINED_DIR || path.join(os.tmpdir(), "cortexlab-combined-qa"),
-);
-const frontendDir = path.join(combinedDir, "frontend");
-const baseURL = `http://127.0.0.1:${frontendPort}`;
-
-const webglArgs = [
-  "--enable-webgl",
-  "--ignore-gpu-blocklist",
-  "--use-gl=angle",
-  ...(process.env.PW_ANGLE_BACKEND
-    ? [`--use-angle=${process.env.PW_ANGLE_BACKEND}`]
-    : ["--enable-unsafe-swiftshader"]),
-];
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const port = 13100;
+const baseURL = `http://127.0.0.1:${port}`;
+const python = process.env.CORTEX_PYTHON || path.join(root, ".runtime/python/cpython-3.12.13-windows-x86_64-none/python.exe");
+process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(root, ".cache/browsers");
+process.env.TMP = process.env.TEMP = path.join(root, ".cache/tmp");
 
 export default defineConfig({
   testDir: "./tests",
-  timeout: 60_000,
-  expect: {
-    timeout: 15_000,
-  },
-  fullyParallel: false,
+  timeout: 45000,
+  expect: { timeout: 6000 },
   workers: 1,
   retries: 0,
-  reporter: [
-    ["list"],
-    ["json", { outputFile: "test-results/results.json" }],
-  ],
+  reporter: [["list"], ["json", { outputFile: "test-results/results.json" }]],
   use: {
     baseURL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
-    video: "off",
     viewport: { width: 1440, height: 960 },
+    channel: "chromium",
     launchOptions: {
-      args: webglArgs,
+      args: ["--enable-gpu", ...(process.platform === "win32" ? ["--use-angle=d3d11"] : [])],
     },
   },
-  projects: [
-    {
-      name: "chromium-desktop",
-      use: {
-        ...devices["Desktop Chrome"],
-        viewport: { width: 1440, height: 960 },
-        launchOptions: {
-          args: webglArgs,
-        },
-      },
-    },
-  ],
   webServer: {
-    command: `npx next start -H 127.0.0.1 -p ${frontendPort}`,
-    cwd: frontendDir,
-    url: baseURL,
-    reuseExistingServer: !process.env.CI && process.env.PW_REUSE_SERVER === "1",
-    timeout: 60_000,
-    stdout: "pipe",
-    stderr: "pipe",
+    command: `"${python}" -m uvicorn backend.server:app --host 127.0.0.1 --port ${port}`,
+    cwd: root,
+    env: {
+      PYTHONPATH: path.join(root, ".runtime/packages"),
+      MOCK_GPU: "true",
+      LIVE_GPU_ENABLED: "false",
+      GENAI_ENABLED: "false",
+      CORTEX_DEFINE_MODAL_APP: "false",
+    },
+    url: baseURL + "/api/cortex/health",
+    timeout: 30000,
   },
 });
